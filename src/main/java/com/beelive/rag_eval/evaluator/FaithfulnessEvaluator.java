@@ -1,0 +1,56 @@
+package com.beelive.rag_eval.evaluator;
+
+
+import com.beelive.rag_eval.model.LLMTestCase;
+import com.beelive.rag_eval.model.MetricResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@Component
+public class FaithfulnessEvaluator implements Evaluator {
+
+    private static final Logger log = LoggerFactory.getLogger(FaithfulnessEvaluator.class);
+    private static final String METRIC_NAME = "Faithfulness";
+
+    private final ChatClient chatClient;
+
+    @Value("classpath:prompts/faithfulness-prompt.st")
+    private Resource promptResource;
+
+    public FaithfulnessEvaluator(ChatClient.Builder chatClientBuilder) {
+        this.chatClient = chatClientBuilder.build();
+    }
+
+    @Override
+    public MetricResult evaluate(LLMTestCase testCase, double threshold) {
+        log.info("Executing evaluation for metric: {}", METRIC_NAME);
+
+        PromptTemplate template = new PromptTemplate(this.promptResource);
+        String renderedPrompt = template.render(Map.of(
+                "context", String.join("\n---\n", testCase.retrievalContext()),
+                "actualOutput", testCase.actualOutput()
+        ));
+
+        EvaluationResponse response = this.chatClient.prompt()
+                .user(renderedPrompt)
+                .call()
+                .entity(EvaluationResponse.class);
+
+        double score = Math.max(0.0, Math.min(1.0, response.score()));
+        return new MetricResult(METRIC_NAME, score, response.reason(), score >= threshold);
+    }
+
+    @Override
+    public String getMetricName() {
+        return METRIC_NAME;
+    }
+
+    private record EvaluationResponse(double score, String reason) {}
+}

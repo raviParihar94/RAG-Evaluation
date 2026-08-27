@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: rag-evaluation-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rag_evaluation
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - rag-postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag_evaluation"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rag-postgres-data:
