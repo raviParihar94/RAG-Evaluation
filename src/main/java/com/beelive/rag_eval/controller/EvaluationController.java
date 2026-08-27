@@ -4,6 +4,7 @@ import com.beelive.rag_eval.evaluator.BatchEvaluationService;
 import com.beelive.rag_eval.model.BatchReport;
 import com.beelive.rag_eval.model.EvaluationReport;
 import com.beelive.rag_eval.model.LLMTestCase;
+import com.beelive.rag_eval.model.SeedAndRunRequest;
 import com.beelive.rag_eval.service.EvaluationService;
 import com.beelive.rag_eval.service.RagService;
 import com.beelive.rag_eval.service.SyntheticDatasetGeneratorService;
@@ -40,6 +41,18 @@ public class EvaluationController {
 
         LLMTestCase testCase = this.ragService.executePipeline(query, expectedOutput);
         EvaluationReport report = this.evaluationService.evaluateTestCase(testCase, threshold);
+        return ResponseEntity.ok(report);
+    }
+
+    @PostMapping("/seed-and-run")
+    public ResponseEntity<EvaluationReport> seedAndRun(@RequestBody SeedAndRunRequest request) {
+        this.ragService.addContexts(request.contexts());
+        LLMTestCase testCase = this.ragService.executePipeline(
+                request.query(),
+                request.expectedOutput());
+        EvaluationReport report = this.evaluationService.evaluateTestCase(
+                testCase,
+                request.resolvedThreshold());
         return ResponseEntity.ok(report);
     }
 

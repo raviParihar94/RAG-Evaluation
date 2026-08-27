@@ -4,16 +4,6 @@ metadata:
   name: rag-evaluation
 ---
 apiVersion: v1
-kind: Secret
-metadata:
-  name: postgres-secret
-  namespace: rag-evaluation
-type: Opaque
-stringData:
-  POSTGRES_DB: rag_evaluation
-  POSTGRES_USER: postgres
-  POSTGRES_PASSWORD: postgres
----
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -171,7 +161,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: rag-evaluation-demo:eval2
+          image: rag-evaluation-demo:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

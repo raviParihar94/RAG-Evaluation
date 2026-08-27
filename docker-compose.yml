@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: rag_evaluation
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD before starting Docker Compose}
     ports:
       - "5432:5432"
     volumes:

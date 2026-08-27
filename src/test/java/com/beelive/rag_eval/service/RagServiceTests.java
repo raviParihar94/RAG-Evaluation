@@ -1,0 +1,40 @@
+package com.beelive.rag_eval.service;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class RagServiceTests {
+
+    @Test
+    void addsEachContextToVectorStore() {
+        ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
+        ChatClient chatClient = mock(ChatClient.class);
+        VectorStore vectorStore = mock(VectorStore.class);
+        when(chatClientBuilder.build()).thenReturn(chatClient);
+
+        RagService service = new RagService(chatClientBuilder, vectorStore);
+        service.addContexts(List.of("first context", "second context", "first context"));
+
+        var documentsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(vectorStore).add(documentsCaptor.capture());
+        var idsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(vectorStore).delete(idsCaptor.capture());
+
+        @SuppressWarnings("unchecked")
+        List<Document> documents = (List<Document>) documentsCaptor.getValue();
+        assertEquals(2, documents.size());
+        assertEquals("first context", documents.get(0).getText());
+        assertEquals("second context", documents.get(1).getText());
+        assertEquals(2, ((List<?>) idsCaptor.getValue()).size());
+    }
+}
