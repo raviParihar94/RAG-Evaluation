@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -23,17 +24,51 @@ public class RagService {
 
     private final ChatClient chatClient;
     private final VectorStore vectorStore;
+    private final HybridRetrievalService hybridRetrievalService;
+    private final ModelRerankerService modelRerankerService;
+    private final int retrievalTopK;
+    private final int rerankTopK;
+    private final double minSimilarity;
 
-    public RagService(ChatClient.Builder chatClientBuilder, VectorStore vectorStore) {
+    public RagService(
+            ChatClient.Builder chatClientBuilder,
+            VectorStore vectorStore,
+            HybridRetrievalService hybridRetrievalService,
+            ModelRerankerService modelRerankerService,
+            @Value("${rag.retrieval.top-k:8}") int retrievalTopK,
+            @Value("${rag.retrieval.rerank-top-k:3}") int rerankTopK,
+            @Value("${rag.retrieval.min-similarity:0.0}") double minSimilarity) {
         this.chatClient = chatClientBuilder.build();
         this.vectorStore = vectorStore;
+        this.hybridRetrievalService = hybridRetrievalService;
+        this.modelRerankerService = modelRerankerService;
+        this.minSimilarity = minSimilarity;
+        if (retrievalTopK < 1 || rerankTopK < 1 || rerankTopK > retrievalTopK) {
+            throw new IllegalArgumentException("Rerank top-k must be between 1 and retrieval top-k");
+        }
+        this.retrievalTopK = retrievalTopK;
+        this.rerankTopK = rerankTopK;
     }
 
     public LLMTestCase executePipeline(String userQuery, String expectedOutput) {
+        return executePipeline(userQuery, expectedOutput, List.of());
+        }
+
+        public LLMTestCase executePipeline(
+            String userQuery,
+            String expectedOutput,
+            List<String> expectedSourceDocumentIds) {
         log.info("Executing RAG retrieval and response generation for query: {}", userQuery);
 
-        List<Document> documents = this.vectorStore.similaritySearch(userQuery);
+        List<Document> documents = this.hybridRetrievalService.retrieve(userQuery, this.retrievalTopK, minSimilarity);
+        documents = this.modelRerankerService.rerank(userQuery, documents, this.rerankTopK);
         List<String> contexts = documents.stream().map(Document::getText).toList();
+        List<String> documentIds = documents.stream().map(Document::getId).toList();
+
+        if (documents.isEmpty()) {
+            String refusal = "I do not have enough relevant source information to answer this question.";
+            return new LLMTestCase(userQuery, refusal, expectedOutput, contexts, documentIds);
+        }
 
         String systemPrompt = "Answer using context strictly:\n" + String.join("\n---\n", contexts);
 
@@ -43,7 +78,7 @@ public class RagService {
                 .call()
                 .content();
 
-        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts);
+        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts, documentIds);
     }
 
     public void addContexts(List<String> contexts) {

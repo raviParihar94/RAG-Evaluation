@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.model.LLMTestCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
@@ -20,9 +21,11 @@ class RagServiceTests {
         ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
         ChatClient chatClient = mock(ChatClient.class);
         VectorStore vectorStore = mock(VectorStore.class);
+        HybridRetrievalService hybridRetrievalService = mock(HybridRetrievalService.class);
+        ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
         when(chatClientBuilder.build()).thenReturn(chatClient);
 
-        RagService service = new RagService(chatClientBuilder, vectorStore);
+        RagService service = new RagService(chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService, 8, 3, 0.0);
         service.addContexts(List.of("first context", "second context", "first context"));
 
         var documentsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
@@ -37,4 +40,27 @@ class RagServiceTests {
         assertEquals("second context", documents.get(1).getText());
         assertEquals(2, ((List<?>) idsCaptor.getValue()).size());
     }
+
+    @Test
+    void refusesWhenNoRelevantDocumentsAreRetrieved() {
+        ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
+        ChatClient chatClient = mock(ChatClient.class);
+        VectorStore vectorStore = mock(VectorStore.class);
+        HybridRetrievalService hybridRetrievalService = mock(HybridRetrievalService.class);
+        ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
+        when(chatClientBuilder.build()).thenReturn(chatClient);
+        when(hybridRetrievalService.retrieve("unknown", 8, 0.0)).thenReturn(List.of());
+        when(modelRerankerService.rerank("unknown", List.of(), 3)).thenReturn(List.of());
+
+        RagService service = new RagService(
+                chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService, 8, 3, 0.0);
+
+        LLMTestCase result = service.executePipeline("unknown", "expected");
+
+        assertEquals("I do not have enough relevant source information to answer this question.",
+                result.actualOutput());
+        assertEquals(List.of(), result.retrievalContext());
+        org.mockito.Mockito.verifyNoInteractions(chatClient);
+    }
+
 }

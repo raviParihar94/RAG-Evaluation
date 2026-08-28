@@ -28,3 +28,13 @@ spring:
 
 server:
   port: ${SERVER_PORT:8081}
+
+rag:
+  evaluation:
+    cost-per-request: ${RAG_EVALUATION_COST_PER_REQUEST:0.0}
+  ingestion:
+    max-chunk-characters: ${RAG_MAX_CHUNK_CHARACTERS:1800}
+  retrieval:
+    top-k: ${RAG_RETRIEVAL_TOP_K:8}
+    rerank-top-k: ${RAG_RERANK_TOP_K:3}
+    min-similarity: ${RAG_MIN_SIMILARITY:0.0}
