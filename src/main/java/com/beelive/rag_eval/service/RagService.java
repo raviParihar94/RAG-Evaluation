@@ -11,11 +11,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class RagService {
@@ -52,7 +51,11 @@ public class RagService {
 
     public LLMTestCase executePipeline(String userQuery, String expectedOutput) {
         return executePipeline(userQuery, expectedOutput, List.of());
-        }
+    }
+
+    public LLMTestCase answer(String userQuery) {
+        return executePipeline(userQuery, null, List.of());
+    }
 
         public LLMTestCase executePipeline(
             String userQuery,
@@ -99,17 +102,6 @@ public class RagService {
     }
 
     private String contextId(String context) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(context.getBytes(StandardCharsets.UTF_8));
-            StringBuilder id = new StringBuilder(digest.length * 2);
-            for (byte value : digest) {
-                id.append(String.format("%02x", value));
-            }
-            return id.toString();
-        }
-        catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
-        }
+        return UUID.nameUUIDFromBytes(context.getBytes(StandardCharsets.UTF_8)).toString();
     }
 }

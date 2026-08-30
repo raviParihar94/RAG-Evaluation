@@ -1,11 +1,6 @@
 package com.beelive.rag_eval.service;
 
-import com.beelive.rag_eval.model.GoldenCaseResult;
-import com.beelive.rag_eval.model.GoldenEvaluationReport;
-import com.beelive.rag_eval.model.GoldenTestCase;
-import com.beelive.rag_eval.model.EvaluationReport;
-import com.beelive.rag_eval.model.LLMTestCase;
-import com.beelive.rag_eval.model.MetricResult;
+import com.beelive.rag_eval.model.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -111,10 +106,13 @@ public class GoldenEvaluationService {
         return goldenCase.unanswerable() == refused ? 1.0 : 0.0;
     }
 
-    private double reciprocalRank(Set<String> expected, List<String> retrieved) {
-        for (int index = 0; index < retrieved.size(); index++) {
-            if (expected.contains(retrieved.get(index))) {
-                return 1.0 / (index + 1);
+    private double reciprocalRank(Set<String> expectedDocIds, List<String> retrievedDocIds) {
+        if (expectedDocIds == null || retrievedDocIds == null || expectedDocIds.isEmpty()) {
+            return 0.0;
+        }
+        for (int index = 0; index < retrievedDocIds.size(); index++) {
+            if (expectedDocIds.contains(retrievedDocIds.get(index))) {
+                return 1.0 / (index + 1.0); // Found first relevant document at position index + 1
             }
         }
         return 0.0;

@@ -17,6 +17,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-evaluation-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+    - rag-ollama-data:/root/.ollama
 
 volumes:
   rag-postgres-data:
+  rag-ollama-data:
