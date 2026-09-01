@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat with your knowledge base</title>
+    <link rel="stylesheet" th:href="@{/css/chat.css}">
+    <link rel="stylesheet" th:href="@{/css/chat-sessions.css}">
+    <link rel="stylesheet" th:href="@{/css/chat-auth.css}">
+</head>
+<body>
+<main class="app-shell">
+    <header>
+        <a class="brand" th:href="@{/}"><span class="brand-mark">R</span><span>RAG Studio</span></a>
+        <div class="auth-controls">
+            <form id="auth-form">
+                <input id="username" autocomplete="username" placeholder="Username" required>
+                <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+                <button type="submit">Sign in</button>
+            </form>
+            <span id="auth-status" hidden></span>
+            <button id="logout" type="button" hidden>Sign out</button>
+            <a class="sources-link" th:href="@{/documents/upload}">Manage sources</a>
+        </div>
+    </header>
+    <section class="chat-layout">
+        <nav class="session-sidebar" aria-label="Chat history">
+            <button id="new-chat" class="new-chat" type="button"><span>+</span> New chat</button>
+            <div class="session-label">Recent chats</div>
+            <div id="session-list" class="session-list" aria-live="polite"></div>
+        </nav>
+        <aside>
+            <p class="eyebrow">Knowledge base chat</p>
+            <h1>Ask your documents.</h1>
+            <p>Answers are generated from the indexed sources in your vector database.</p>
+            <div class="notice"><strong>Grounded answers</strong><span>When no supporting source is found, the assistant will say so instead of guessing.</span></div>
+            <div class="examples"><p>Try asking</p><button type="button" data-question="What information is available in the knowledge base?">What information is available?</button><button type="button" data-question="Summarize the most important policies.">Summarize the important policies.</button></div>
+        </aside>
+        <section class="chat-card" aria-label="Chat">
+            <div class="chat-heading"><div><h2>Assistant</h2><p><i></i> Ready to search your sources</p></div><button id="clear-chat" type="button">Clear chat</button></div>
+            <div id="messages" class="messages" aria-live="polite">
+                <div class="message assistant"><div class="avatar">R</div><div class="bubble">Hello! Upload a document, then ask me a question about it. I’ll answer using the information I can retrieve from your knowledge base.</div></div>
+            </div>
+            <form id="chat-form" class="composer">
+                <label class="sr-only" for="message">Ask a question</label>
+                <textarea id="message" rows="1" maxlength="4000" placeholder="Ask a question about your documents…" required></textarea>
+                <button id="send-button" type="submit" aria-label="Send message">↑</button>
+            </form>
+            <p class="disclaimer">Answers may be incomplete. Verify important information against the cited source documents.</p>
+        </section>
+    </section>
+</main>
+<script th:src="@{/js/chat.js}"></script>
+</body>
+</html>

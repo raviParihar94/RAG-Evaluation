@@ -1,0 +1,120 @@
+package com.beelive.rag_eval.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+@Service
+public class HybridRetrievalService {
+
+    private static final int RRF_K = 60;
+
+    private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
+
+    public HybridRetrievalService(
+            VectorStore vectorStore,
+            JdbcTemplate jdbcTemplate,
+            ObjectMapper objectMapper) {
+        this.vectorStore = vectorStore;
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    public List<Document> retrieve(String query, int topK, double minSimilarity) {
+        List<Document> semanticDocuments = vectorStore.similaritySearch(SearchRequest.builder()
+                .query(query)
+                .topK(topK)
+                .similarityThreshold(minSimilarity)
+                .build());
+
+        List<Document> keywordDocuments = keywordSearch(query, topK);
+
+        // Track RRF scores across both retrieval channels
+        Map<String, Document> documentMap = new HashMap<>();
+        Map<String, Double> rrfScores = new HashMap<>();
+
+        // Process Semantic Ranks
+        for (int rank = 0; rank < semanticDocuments.size(); rank++) {
+            Document doc = semanticDocuments.get(rank);
+            documentMap.put(doc.getId(), doc);
+            rrfScores.put(doc.getId(), rrfScores.getOrDefault(doc.getId(), 0.0) + (1.0 / (RRF_K + rank + 1)));
+        }
+
+        // Process Keyword Ranks
+        for (int rank = 0; rank < keywordDocuments.size(); rank++) {
+            Document doc = keywordDocuments.get(rank);
+            documentMap.put(doc.getId(), doc);
+            rrfScores.put(doc.getId(), rrfScores.getOrDefault(doc.getId(), 0.0) + (1.0 / (RRF_K + rank + 1)));
+        }
+
+        // Sort documents by fused RRF score
+        return rrfScores.entrySet().stream()
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                .map(entry -> {
+                    Document doc = documentMap.get(entry.getKey());
+                    return doc.mutate().score(entry.getValue()).build();
+                })
+                .limit(topK)
+                .toList();
+    }
+
+    public List<Document> retrieveByIds(Set<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return List.of();
+        }
+
+        String placeholders = String.join(",", Collections.nCopies(documentIds.size(), "?"));
+        return jdbcTemplate.query(
+                "SELECT id, content, metadata FROM vector_store WHERE id::text IN (" + placeholders + ")",
+                (resultSet, rowNumber) -> Document.builder()
+                        .id(resultSet.getString("id"))
+                        .text(resultSet.getString("content"))
+                        .metadata(parseMetadata(resultSet.getString("metadata")))
+                        .build(),
+                documentIds.toArray());
+    }
+
+    private List<Document> keywordSearch(String query, int topK) {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+
+        // Fallback using plainto_tsquery or ILIKE when websearch produces no hits on stop-words
+        return jdbcTemplate.query("""
+                SELECT id, content, metadata, ts_rank_cd(
+                    to_tsvector('english', content),
+                    plainto_tsquery('english', ?)
+                ) AS keyword_score
+                FROM vector_store
+                WHERE to_tsvector('english', content) @@ plainto_tsquery('english', ?)
+                ORDER BY keyword_score DESC
+                LIMIT ?
+                """, (resultSet, rowNumber) -> {
+            Map<String, Object> metadata = parseMetadata(resultSet.getString("metadata"));
+            return Document.builder()
+                    .id(resultSet.getString("id"))
+                    .text(resultSet.getString("content"))
+                    .metadata(metadata)
+                    .build();
+        }, query, query, topK);
+    }
+
+    private Map<String, Object> parseMetadata(String metadataJson) {
+        if (metadataJson == null || metadataJson.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(metadataJson, new TypeReference<>() {});
+        } catch (Exception exception) {
+            return Map.of();
+        }
+    }
+}

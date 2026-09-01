@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Base Ingestion</title>
+    <link rel="stylesheet" th:href="@{/css/document-upload.css}">
+</head>
+<body>
+<main class="page-shell">
+    <header class="masthead">
+        <a class="brand" th:href="@{/}">
+            <span class="brand-mark">R</span>
+            <span>RAG Studio</span>
+        </a>
+        <div class="header-actions"><a class="chat-link" th:href="@{/chat}">Open chat <span>→</span></a><span class="status"><i></i> Vector database connected</span></div>
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">Knowledge sources</p>
+        <h1>Add a document to your knowledge base.</h1>
+        <p class="lede">Upload a source file, describe who can access it, and we’ll parse, chunk, and index it with its metadata.</p>
+    </section>
+
+    <section class="workspace" aria-label="Document upload">
+        <form id="upload-form" novalidate>
+            <section class="card upload-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="step">01</p>
+                        <h2>Choose a source file</h2>
+                    </div>
+                    <p>PDF, Word, HTML, Markdown, or plain text</p>
+                </div>
+                <label class="drop-zone" id="drop-zone" for="file">
+                    <input id="file" name="file" type="file" accept=".pdf,.doc,.docx,.html,.htm,.md,.markdown,.txt,text/plain,text/markdown,text/html,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+                    <span class="upload-icon" aria-hidden="true">↑</span>
+                    <strong id="file-label">Drop a file here or browse</strong>
+                    <small id="file-hint">Files are parsed before being stored as searchable chunks.</small>
+                </label>
+            </section>
+
+            <section class="card metadata-card">
+                <div class="section-heading">
+                    <div>
+                        <p class="step">02</p>
+                        <h2>Source metadata</h2>
+                    </div>
+                    <p>Used for versioning, retrieval, and access control</p>
+                </div>
+                <div class="form-grid">
+                    <label>Tenant <span>*</span>
+                        <input name="tenant" autocomplete="organization" placeholder="e.g. acme" required maxlength="255">
+                        <small>Keeps this source grouped with the right organization.</small>
+                    </label>
+                    <label>Document ID <span>*</span>
+                        <input name="documentId" placeholder="e.g. employee-handbook" required maxlength="255">
+                        <small>Use the same ID to update an existing source.</small>
+                    </label>
+                    <label>Version <span>*</span>
+                        <input name="version" placeholder="e.g. 2026-08-29" required maxlength="255">
+                        <small>Re-indexing runs only when content or version changes.</small>
+                    </label>
+                    <label>Source URL <em>optional</em>
+                        <input name="sourceUrl" type="url" placeholder="https://…" maxlength="2048">
+                        <small>Helpful for linking answers back to the original source.</small>
+                    </label>
+                </div>
+                <label class="permissions">Access groups <em>optional</em>
+                    <input name="permissions" placeholder="e.g. support, hr, managers">
+                    <small>Separate multiple groups with commas. These permissions are stored with every chunk.</small>
+                </label>
+            </section>
+
+            <div id="form-error" class="message error" role="alert" hidden></div>
+            <div id="result" class="message success" role="status" hidden></div>
+
+            <div class="actions">
+                <p><span>*</span> Required fields</p>
+                <button id="submit-button" type="submit">
+                    <span>Index document</span>
+                    <span aria-hidden="true">→</span>
+                </button>
+            </div>
+        </form>
+
+        <aside class="side-panel">
+            <h2>What happens next?</h2>
+            <ol>
+                <li><b>Parse</b><span>Text is extracted from your source.</span></li>
+                <li><b>Prepare</b><span>Repeated boilerplate is removed and sections are chunked.</span></li>
+                <li><b>Index</b><span>Embeddings and metadata are stored in pgvector.</span></li>
+            </ol>
+            <div class="tip"><strong>Tip</strong><p>Use a stable document ID. Uploading a changed version replaces only that document’s chunks.</p></div>
+        </aside>
+    </section>
+</main>
+<script th:src="@{/js/document-upload.js}"></script>
+</body>
+</html>

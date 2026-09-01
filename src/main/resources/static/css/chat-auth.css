@@ -1,0 +1,8 @@
+.auth-controls { display: flex; align-items: center; gap: 12px; }
+.auth-controls a { flex: 0 0 auto; }
+#auth-form { display: flex; gap: 6px; }
+#auth-form input { width: 105px; border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; color: var(--ink); font: 13px inherit; }
+#auth-form button, #logout { border: 1px solid var(--navy); border-radius: 7px; padding: 7px 10px; background: var(--navy); color: #fff; cursor: pointer; font: 700 12px inherit; }
+#logout { background: transparent; color: var(--navy); }
+#auth-status { color: var(--muted); font-size: 13px; font-weight: 700; }
+@media (max-width: 760px) { header { align-items: flex-start; gap: 12px; } .auth-controls { flex-wrap: wrap; justify-content: flex-end; } .auth-controls .sources-link { display: none; } #auth-form input { width: 88px; } }

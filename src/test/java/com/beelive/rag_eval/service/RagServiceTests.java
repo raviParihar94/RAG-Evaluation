@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.evaluator.GroundednessVerifier;
 import com.beelive.rag_eval.model.LLMTestCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
@@ -23,9 +24,11 @@ class RagServiceTests {
         VectorStore vectorStore = mock(VectorStore.class);
         HybridRetrievalService hybridRetrievalService = mock(HybridRetrievalService.class);
         ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
+        GroundednessVerifier groundednessVerifier = mock(GroundednessVerifier.class);
         when(chatClientBuilder.build()).thenReturn(chatClient);
 
-        RagService service = new RagService(chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService, 8, 3, 0.0);
+        RagService service = new RagService(chatClientBuilder, vectorStore, hybridRetrievalService, 
+                modelRerankerService, groundednessVerifier, 8, 3, 0.0, false);
         service.addContexts(List.of("first context", "second context", "first context"));
 
         var documentsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
@@ -48,12 +51,14 @@ class RagServiceTests {
         VectorStore vectorStore = mock(VectorStore.class);
         HybridRetrievalService hybridRetrievalService = mock(HybridRetrievalService.class);
         ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
+        GroundednessVerifier groundednessVerifier = mock(GroundednessVerifier.class);
         when(chatClientBuilder.build()).thenReturn(chatClient);
         when(hybridRetrievalService.retrieve("unknown", 8, 0.0)).thenReturn(List.of());
         when(modelRerankerService.rerank("unknown", List.of(), 3)).thenReturn(List.of());
 
         RagService service = new RagService(
-                chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService, 8, 3, 0.0);
+                chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService,
+                groundednessVerifier, 8, 3, 0.0, false);
 
         LLMTestCase result = service.executePipeline("unknown", "expected");
 

@@ -1,0 +1,49 @@
+package com.beelive.rag_eval.controller;
+
+import com.beelive.rag_eval.model.LLMTestCase;
+import com.beelive.rag_eval.service.ChatSessionService;
+import com.beelive.rag_eval.service.RagService;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ChatControllerTests {
+
+    @Test
+    void returnsAnAnswerAndRetrievedSourceIds() throws Exception {
+        RagService ragService = mock(RagService.class);
+        when(ragService.answer(eq("What is the leave policy?"), eq(null))).thenReturn(new LLMTestCase(
+                "What is the leave policy?", "Employees receive 20 days of leave.", null,
+                List.of("Leave policy"), List.of("leave-policy-chunk-1")));
+            MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ChatController(ragService, mock(ChatSessionService.class))).build();
+
+        mockMvc.perform(post("/api/v1/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"What is the leave policy?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("Employees receive 20 days of leave."))
+                .andExpect(jsonPath("$.sourceDocumentIds[0]").value("leave-policy-chunk-1"))
+                .andExpect(jsonPath("$.insufficientEvidence").value(false));
+    }
+
+    @Test
+    void rejectsBlankMessages() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ChatController(
+            mock(RagService.class), mock(ChatSessionService.class))).build();
+
+        mockMvc.perform(post("/api/v1/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\" \"}"))
+                .andExpect(status().isBadRequest());
+    }
+}

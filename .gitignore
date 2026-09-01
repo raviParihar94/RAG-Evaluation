@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local credentials and test data
+.env
+ravi_resume.txt
