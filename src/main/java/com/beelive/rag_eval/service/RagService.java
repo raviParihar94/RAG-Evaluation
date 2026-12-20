@@ -88,7 +88,8 @@ public class RagService {
             String expectedOutput,
             List<String> expectedSourceDocumentIds,
             Set<String> allowedSourceDocumentIds) {
-        log.info("Executing RAG retrieval and response generation for query: {}", userQuery);
+        // Questions can contain personal data, so only their size is logged.
+        log.info("Executing RAG retrieval and response generation (question length: {})", userQuery.length());
 
         List<Document> documents = allowedSourceDocumentIds.isEmpty()
             ? List.of()

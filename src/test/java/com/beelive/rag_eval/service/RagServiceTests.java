@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class RagServiceTests {
 
     @Test
@@ -84,5 +85,17 @@ class RagServiceTests {
 
         verify(retrieval).retrieve(org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0));
+    }
+
+    @Test
+    void doesNotLogTheQuestion(org.springframework.boot.test.system.CapturedOutput output) {
+        RagService service = new RagService(mock(ChatClient.Builder.class), mock(VectorStore.class),
+                mock(HybridRetrievalService.class), mock(ModelRerankerService.class),
+                mock(GroundednessVerifier.class), 8, 3, 0.0, false);
+
+        service.answer("my private salary question");
+
+        org.junit.jupiter.api.Assertions.assertTrue(output.getAll().contains("Executing RAG"));
+        org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("private salary"));
     }
 }
