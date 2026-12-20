@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -226,6 +227,19 @@ public class IngestionService {
         catch (QueryTimeoutException exception) {
             throw new IllegalArgumentException("Query took longer than " + queryTimeoutSeconds + " seconds", exception);
         }
+    }
+
+    @Transactional
+    public void deleteDocument(String tenant, String documentId) {
+        if (findExisting(tenant, documentId) == null) {
+            throw new NoSuchElementException("Document was not found");
+        }
+        List<String> chunkIds = findChunkIds(tenant, documentId);
+        if (!chunkIds.isEmpty()) {
+            vectorStore.delete(chunkIds);
+        }
+        jdbcTemplate.update("DELETE FROM rag_ingested_chunks WHERE tenant = ? AND document_id = ?", tenant, documentId);
+        jdbcTemplate.update("DELETE FROM rag_ingested_documents WHERE tenant = ? AND document_id = ?", tenant, documentId);
     }
 
     private void validateSingleSelectStatement(String query) {

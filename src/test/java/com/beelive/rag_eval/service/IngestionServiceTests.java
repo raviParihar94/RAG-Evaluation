@@ -27,6 +27,43 @@ class IngestionServiceTests {
     }
 
     @Test
+    void deletesVectorsAndRegistryRowsOfADocument() {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        VectorStore vectorStore = mock(VectorStore.class);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            var row = mock(java.sql.ResultSet.class);
+            return List.of(invocation.<org.springframework.jdbc.core.RowMapper<Object>>getArgument(1).mapRow(row, 0));
+        }).when(jdbcTemplate).query(
+                org.mockito.ArgumentMatchers.contains("rag_ingested_documents"),
+                org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<Object>>any(),
+                org.mockito.ArgumentMatchers.eq("tenant"), org.mockito.ArgumentMatchers.eq("document"));
+        org.mockito.Mockito.when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(String.class), org.mockito.ArgumentMatchers.eq("tenant"),
+                org.mockito.ArgumentMatchers.eq("document"))).thenReturn(List.of("chunk-1", "chunk-2"));
+
+        new IngestionService(jdbcTemplate, vectorStore, new SemanticChunkerService(200))
+                .deleteDocument("tenant", "document");
+
+        org.mockito.Mockito.verify(vectorStore).delete(List.of("chunk-1", "chunk-2"));
+        org.mockito.Mockito.verify(jdbcTemplate).update(
+                org.mockito.ArgumentMatchers.contains("DELETE FROM rag_ingested_chunks"),
+                org.mockito.ArgumentMatchers.eq("tenant"), org.mockito.ArgumentMatchers.eq("document"));
+        org.mockito.Mockito.verify(jdbcTemplate).update(
+                org.mockito.ArgumentMatchers.contains("DELETE FROM rag_ingested_documents"),
+                org.mockito.ArgumentMatchers.eq("tenant"), org.mockito.ArgumentMatchers.eq("document"));
+    }
+
+    @Test
+    void reportsUnknownDocuments() {
+        VectorStore vectorStore = mock(VectorStore.class);
+        IngestionService service = new IngestionService(
+                mock(JdbcTemplate.class), vectorStore, new SemanticChunkerService(200));
+
+        assertThrows(java.util.NoSuchElementException.class, () -> service.deleteDocument("tenant", "missing"));
+        org.mockito.Mockito.verifyNoInteractions(vectorStore);
+    }
+
+    @Test
     void stopsReindexingWhenOldVectorsCannotBeDeleted() {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         VectorStore vectorStore = mock(VectorStore.class);

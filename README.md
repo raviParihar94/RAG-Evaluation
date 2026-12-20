@@ -171,6 +171,7 @@ POST /api/v1/documents/jobs
 GET  /api/v1/documents/jobs/{jobId}
 POST /api/v1/documents/text
 POST /api/v1/documents/database
+DELETE /api/v1/documents?tenant={tenant}&documentId={documentId}
 ```
 
 `/jobs` takes the same fields as `/file`, returns a job ID at once and indexes in the background. The upload page uses it.

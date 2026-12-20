@@ -8,6 +8,7 @@ import com.beelive.rag_eval.service.DocumentParserService;
 import com.beelive.rag_eval.service.IngestionService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +44,14 @@ public class IngestionController {
         IngestionMetadata metadata = new IngestionMetadata(
                 tenant, documentId, version, permissions, sourceUrl, Instant.now());
         return ResponseEntity.ok(ingestionService.ingest(text, metadata));
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deleteDocument(
+            @RequestParam("tenant") String tenant,
+            @RequestParam("documentId") String documentId) {
+        ingestionService.deleteDocument(tenant, documentId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/database")
