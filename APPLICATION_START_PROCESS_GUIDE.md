@@ -133,6 +133,10 @@ kubectl create secret generic postgres-secret --namespace rag-evaluation `
   --from-literal=POSTGRES_USER=postgres `
   --from-literal=POSTGRES_PASSWORD=$env:DB_PASSWORD `
   --dry-run=client -o yaml | kubectl apply -f -
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+kubectl create secret generic app-auth-secret --namespace rag-evaluation `
+  --from-literal=JWT_SECRET=$([Convert]::ToBase64String($bytes))
 kubectl apply -f k8s/stack.yaml
 ```
 

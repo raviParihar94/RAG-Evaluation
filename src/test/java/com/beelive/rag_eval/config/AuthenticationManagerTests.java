@@ -61,4 +61,16 @@ class AuthenticationManagerTests {
     private static UsernamePasswordAuthenticationToken token(String username, String password) {
         return UsernamePasswordAuthenticationToken.unauthenticated(username, password);
     }
+
+    @Test
+    void usesADifferentRandomSecretWhenNoneIsConfigured() {
+        McpServerConfiguration configuration = new McpServerConfiguration();
+
+        byte[] first = configuration.jwtSecret("").getEncoded();
+        byte[] second = configuration.jwtSecret("").getEncoded();
+
+        assertEquals(32, first.length);
+        assertTrue(!java.util.Arrays.equals(first, second));
+        assertThrows(IllegalArgumentException.class, () -> configuration.jwtSecret("too-short"));
+    }
 }
