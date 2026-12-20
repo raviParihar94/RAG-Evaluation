@@ -13,6 +13,7 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
@@ -56,6 +57,10 @@ public class GlobalExceptionHandler {
                             .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
                     .sorted()
                     .collect(Collectors.joining("; "));
+        }
+        // After validation errors, which are a subtype with more useful details.
+        if (ex instanceof ResponseStatusException rejected && rejected.getReason() != null) {
+            return rejected.getReason();
         }
         return ex.getMessage();
     }

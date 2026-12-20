@@ -90,7 +90,7 @@ $env:DB_PASSWORD = "your-password"
 
 The application issues signed JWTs from `POST /api/auth/login`.
 
-Passwords are required at startup. The `local` profile supplies these development defaults:
+Users are stored in PostgreSQL. On the first start, the app creates `admin` from `APP_AUTH_ADMIN_PASSWORD`, and also `evaluator` and `user` when their passwords are set. Later changes to these variables have no effect. The `local` profile supplies these development defaults:
 
 | Username | Password | Role |
 | --- | --- | --- |
@@ -107,6 +107,10 @@ $env:APP_AUTH_EVALUATOR_PASSWORD = "strong-evaluator-password"
 $env:APP_AUTH_USER_PASSWORD = "strong-user-password"
 ```
 
+Administrators manage users through the API. There is no user management page yet. Changing a role or password, or disabling a user, ends that user's logins at once. The last active administrator cannot be disabled or demoted.
+
+If you lose the only administrator password, set a new `APP_AUTH_ADMIN_PASSWORD`, run `DELETE FROM app_users WHERE username = 'admin'` in the database, and restart the application.
+
 Example login:
 
 ```powershell
@@ -122,7 +126,7 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 - `ADMIN`: metrics (`/actuator/metrics`)
 - `USER`, `EVALUATOR`, `ADMIN`: chat and chat session history
 - `EVALUATOR`, `ADMIN`: evaluation endpoints
-- `ADMIN`: document ingestion
+- `ADMIN`: document ingestion and user management
 - All other routes require authentication
 
 Chat sessions are owned by the authenticated JWT subject. Client-provided user IDs are not trusted for session access.
@@ -140,6 +144,29 @@ Login request:
 
 ```json
 {"username":"user","password":"user123"}
+```
+
+### Users
+
+Admin access is required, except for `/me/password`, which changes your own password.
+
+```text
+GET   /api/v1/users
+POST  /api/v1/users
+PATCH /api/v1/users/{username}
+POST  /api/v1/users/me/password
+```
+
+Create a user. Passwords need 12 to 72 characters:
+
+```json
+{"username":"asha","password":"a-long-password","role":"USER"}
+```
+
+Update a user with any of these fields:
+
+```json
+{"role":"EVALUATOR","enabled":false,"password":"another-long-password"}
 ```
 
 ### Chat
