@@ -46,4 +46,23 @@ class ChatControllerTests {
                         .content("{\"message\":\" \"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void savesTheQuestionBeforeCallingTheModel() {
+        RagService ragService = mock(RagService.class);
+        ChatSessionService sessions = mock(ChatSessionService.class);
+        java.util.UUID sessionId = java.util.UUID.randomUUID();
+        var user = new org.springframework.security.authentication.TestingAuthenticationToken("user", null);
+        when(ragService.answer(eq("question"), org.mockito.ArgumentMatchers.anyList()))
+                .thenThrow(new IllegalStateException("model down"));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> new ChatController(ragService, sessions).chat(
+                        new com.beelive.rag_eval.model.ChatRequest("question", null, sessionId, null), user));
+
+        var order = org.mockito.Mockito.inOrder(sessions);
+        order.verify(sessions).historyDtos(sessionId, "user");
+        order.verify(sessions).append(sessionId, "user", "user", "question", List.of());
+        order.verifyNoMoreInteractions();
+    }
 }
