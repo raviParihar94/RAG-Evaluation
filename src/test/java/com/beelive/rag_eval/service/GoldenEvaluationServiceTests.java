@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.model.EvaluationReport;
 import com.beelive.rag_eval.model.GoldenEvaluationReport;
 import com.beelive.rag_eval.model.GoldenTestCase;
@@ -11,7 +12,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -31,11 +31,11 @@ class GoldenEvaluationServiceTests {
                 List.of("context"), List.of("source-1", "source-2"));
         EvaluationReport evaluation = new EvaluationReport(
                 testCase, List.of(new MetricResult("Faithfulness", 0.9, "Supported", true)), true);
-        when(ragService.executePipeline(eq(goldenCase.input()), eq(goldenCase.expectedAnswer()), anyList()))
+        when(ragService.executePipeline(eq(goldenCase.input()), eq(goldenCase.expectedAnswer()), eq(TestScopes.ACME)))
                 .thenReturn(testCase);
         when(evaluationService.evaluateTestCase(eq(testCase), anyDouble())).thenReturn(evaluation);
 
-        GoldenEvaluationReport report = service.evaluate(List.of(goldenCase), 0.7);
+        GoldenEvaluationReport report = service.evaluate(List.of(goldenCase), 0.7, TestScopes.ACME);
 
         assertEquals(1.0, report.recallAtK());
         assertEquals(0.5, report.precisionAtK());
@@ -53,12 +53,12 @@ class GoldenEvaluationServiceTests {
                 "question", "answer", List.of("leave-policy"), List.of(), false, false);
         LLMTestCase testCase = new LLMTestCase("question", "answer", "answer", List.of("a", "b", "c"),
                 List.of("chunk-1", "chunk-2", "chunk-3"), List.of("leave-policy", "leave-policy", "office"));
-        when(ragService.executePipeline(eq("question"), eq("answer"), anyList())).thenReturn(testCase);
+        when(ragService.executePipeline(eq("question"), eq("answer"), eq(TestScopes.ACME))).thenReturn(testCase);
         when(evaluationService.evaluateTestCase(eq(testCase), anyDouble()))
                 .thenReturn(new EvaluationReport(testCase, List.of(), true));
 
         GoldenEvaluationReport report = new GoldenEvaluationService(ragService, evaluationService, 0.0)
-                .evaluate(List.of(goldenCase), 0.7);
+                .evaluate(List.of(goldenCase), 0.7, TestScopes.ACME);
 
         assertEquals(1.0, report.recallAtK());
         assertEquals(2.0 / 3, report.precisionAtK(), 1e-9);

@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.model.AccessScope;
 import com.beelive.rag_eval.model.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -26,12 +27,12 @@ public class GoldenEvaluationService {
         this.costPerRequest = costPerRequest;
     }
 
-    public GoldenEvaluationReport evaluate(List<GoldenTestCase> goldenCases, double threshold) {
+    public GoldenEvaluationReport evaluate(List<GoldenTestCase> goldenCases, double threshold, AccessScope scope) {
         List<GoldenCaseResult> results = new ArrayList<>();
         for (GoldenTestCase goldenCase : goldenCases) {
             long startedAt = System.nanoTime();
             LLMTestCase testCase = ragService.executePipeline(
-                    goldenCase.input(), goldenCase.expectedAnswer(), goldenCase.expectedSourceDocumentIds());
+                    goldenCase.input(), goldenCase.expectedAnswer(), scope);
             EvaluationReport evaluation = evaluationService.evaluateTestCase(testCase, threshold);
             long latency = (System.nanoTime() - startedAt) / 1_000_000;
             results.add(toResult(goldenCase, testCase, evaluation, latency));

@@ -1,16 +1,20 @@
 package com.beelive.rag_eval.service;
 
 import com.beelive.rag_eval.TestDatabase;
+import com.beelive.rag_eval.model.AccessScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = ".+")
 class KeywordSearchLanguageTests {
@@ -19,7 +23,8 @@ class KeywordSearchLanguageTests {
 
     @Test
     void matchesWordFormsOfTheConfiguredLanguage() {
-        jdbc.execute("CREATE TABLE vector_store (id uuid PRIMARY KEY, content text, metadata json)");
+        jdbc.execute("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public");
+        jdbc.execute("CREATE TABLE vector_store (id uuid PRIMARY KEY, content text, metadata json, embedding vector(2))");
         // "employees" in the document, "employee" in the question
         jdbc.update("INSERT INTO vector_store VALUES (gen_random_uuid(), ?, '{}')", "कर्मचारियों को बीस दिन मिलते हैं");
 
@@ -33,8 +38,12 @@ class KeywordSearchLanguageTests {
     }
 
     private int search(String language, String query) {
-        HybridRetrievalService service = new HybridRetrievalService(mock(VectorStore.class), jdbc, new ObjectMapper());
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        when(embeddingModel.embed(query)).thenReturn(new float[] {1, 0});
+        HybridRetrievalService service = new HybridRetrievalService(
+                embeddingModel, jdbc, new ObjectMapper(),
+                new TransactionTemplate(new JdbcTransactionManager(jdbc.getDataSource())));
         ReflectionTestUtils.setField(service, "textSearchLanguage", language);
-        return service.retrieve(query, 5, 0.0).size();
+        return service.retrieve(query, 5, 0.0, AccessScope.everything()).size();
     }
 }

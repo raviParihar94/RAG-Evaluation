@@ -1,6 +1,7 @@
 package com.beelive.rag_eval.service;
 
 import com.beelive.rag_eval.TestDatabase;
+import com.beelive.rag_eval.model.AccessScope;
 import com.beelive.rag_eval.model.CreateUserRequest;
 import com.beelive.rag_eval.model.UpdateUserRequest;
 import com.beelive.rag_eval.model.UserRole;
@@ -43,21 +44,21 @@ class UserAccountServiceTests {
         UserAccountService users = start("first-password", "", "");
 
         assertEquals("asha", users.create(
-                new CreateUserRequest("Asha", "a-long-password", UserRole.USER), "admin").username());
+                new CreateUserRequest("Asha", "a-long-password", UserRole.USER, "acme", List.of("hr")), "admin").username());
 
         assertEquals("asha", users.loadUserByUsername("ASHA").getUsername());
         assertEquals(409, assertThrows(ResponseStatusException.class, () -> users.create(
-                new CreateUserRequest("aSHA", "a-long-password", UserRole.USER), "admin")).getStatusCode().value());
+                new CreateUserRequest("aSHA", "a-long-password", UserRole.USER, "acme", List.of("hr")), "admin")).getStatusCode().value());
     }
 
     @Test
     void everyAccountChangeEndsExistingLogins() {
         UserAccountService users = start("first-password", "", "");
-        users.create(new CreateUserRequest("asha", "a-long-password", UserRole.USER), "admin");
+        users.create(new CreateUserRequest("asha", "a-long-password", UserRole.USER, "acme", List.of("hr")), "admin");
 
         for (UpdateUserRequest change : List.of(
-                new UpdateUserRequest(UserRole.EVALUATOR, null, null),
-                new UpdateUserRequest(null, null, "another-password"))) {
+                new UpdateUserRequest(UserRole.EVALUATOR, null, null, null, null),
+                new UpdateUserRequest(null, null, "another-password", null, null))) {
             int version = users.tokenVersion("asha");
             assertTrue(users.isTokenCurrent("asha", version));
             users.update("asha", change, "admin");
@@ -65,7 +66,7 @@ class UserAccountServiceTests {
         }
         assertTrue(encoder.matches("another-password", users.loadUserByUsername("asha").getPassword()));
 
-        users.update("asha", new UpdateUserRequest(null, false, null), "admin");
+        users.update("asha", new UpdateUserRequest(null, false, null, null, null), "admin");
         assertFalse(users.isTokenCurrent("asha", users.tokenVersion("asha")));
         assertThrows(UsernameNotFoundException.class, () -> users.loadUserByUsername("asha"));
     }
@@ -73,15 +74,31 @@ class UserAccountServiceTests {
     @Test
     void keepsAtLeastOneActiveAdministrator() {
         UserAccountService users = start("first-password", "", "");
-        UpdateUserRequest disable = new UpdateUserRequest(null, false, null);
+        UpdateUserRequest disable = new UpdateUserRequest(null, false, null, null, null);
 
         assertEquals(409, assertThrows(ResponseStatusException.class,
                 () -> users.update("admin", disable, "admin")).getStatusCode().value());
         assertThrows(ResponseStatusException.class,
-                () -> users.update("admin", new UpdateUserRequest(UserRole.USER, null, null), "admin"));
+                () -> users.update("admin", new UpdateUserRequest(UserRole.USER, null, null, null, null), "admin"));
 
-        users.create(new CreateUserRequest("second", "a-long-password", UserRole.ADMIN), "admin");
+        users.create(new CreateUserRequest("second", "a-long-password", UserRole.ADMIN, "acme", List.of("hr")), "admin");
         assertFalse(users.update("admin", disable, "second").enabled());
+    }
+
+    @Test
+    void accessScopeFollowsTheAccount() {
+        UserAccountService users = start("first-password", "", "user-password");
+        assertEquals(AccessScope.everything(), users.accessScope("admin"));
+        assertEquals(AccessScope.of("default", List.of()), users.accessScope("user"));
+
+        users.create(new CreateUserRequest("asha", "a-long-password", UserRole.USER, "acme", List.of("hr", "hr")), "admin");
+        assertEquals(AccessScope.of("acme", List.of("hr")), users.accessScope("asha"));
+
+        users.update("asha", new UpdateUserRequest(null, null, null, "globex", List.of()), "admin");
+        assertEquals(AccessScope.of("globex", List.of()), users.accessScope("asha"));
+
+        users.update("asha", new UpdateUserRequest(null, false, null, null, null), "admin");
+        assertThrows(java.util.NoSuchElementException.class, () -> users.accessScope("asha"));
     }
 
     private UserAccountService start(String admin, String evaluator, String user) {

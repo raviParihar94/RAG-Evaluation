@@ -78,10 +78,11 @@ class UserManagementTests {
         String admin = login("admin", adminPassword);
 
         HttpResponse<String> invalid = send("POST", "/api/v1/users", admin,
-                "{\"username\":\"a b\",\"password\":\"short\",\"role\":\"USER\"}");
+                "{\"username\":\"a b\",\"password\":\"short\",\"role\":\"USER\",\"tenant\":\" \"}");
 
         assertEquals(400, invalid.statusCode());
-        assertTrue(invalid.body().contains("username may contain only") && invalid.body().contains("password size"),
+        assertTrue(invalid.body().contains("username may contain only") && invalid.body().contains("password size")
+                        && invalid.body().contains("tenant must not be blank"),
                 invalid.body());
         assertEquals(400, send("POST", "/api/v1/users", admin, user("OWNER")).statusCode());
         assertEquals(404, send("PATCH", "/api/v1/users/nobody", admin, "{\"enabled\":false}").statusCode());
@@ -89,7 +90,8 @@ class UserManagementTests {
     }
 
     private static String user(String role) {
-        return "{\"username\":\"" + NAME + "\",\"password\":\"first-long-password\",\"role\":\"" + role + "\"}";
+        return "{\"username\":\"" + NAME + "\",\"password\":\"first-long-password\",\"role\":\"" + role
+                + "\",\"tenant\":\"acme\",\"groups\":[\"hr\"]}";
     }
 
     private static String passwords(String current, String next) {

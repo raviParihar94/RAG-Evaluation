@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.service.ChatSessionService;
 import com.beelive.rag_eval.service.RagService;
@@ -22,12 +23,12 @@ class ChatControllerTests {
     @Test
     void returnsAnAnswerAndRetrievedSourceIds() throws Exception {
         RagService ragService = mock(RagService.class);
-        when(ragService.answer(eq("What is the leave policy?"), eq(null))).thenReturn(new LLMTestCase(
+        when(ragService.answer(eq("What is the leave policy?"), eq(null), eq(TestScopes.ACME))).thenReturn(new LLMTestCase(
                 "What is the leave policy?", "Employees receive 20 days of leave.", null,
                 List.of("Leave policy"), List.of("leave-policy-chunk-1")));
-            MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ChatController(ragService, mock(ChatSessionService.class))).build();
+            MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ChatController(ragService, mock(ChatSessionService.class), TestScopes.users())).build();
 
-        mockMvc.perform(post("/api/v1/chat")
+        mockMvc.perform(post("/api/v1/chat").principal(TestScopes.USER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"What is the leave policy?\"}"))
                 .andExpect(status().isOk())
@@ -39,9 +40,9 @@ class ChatControllerTests {
     @Test
     void rejectsBlankMessages() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ChatController(
-            mock(RagService.class), mock(ChatSessionService.class))).build();
+            mock(RagService.class), mock(ChatSessionService.class), TestScopes.users())).build();
 
-        mockMvc.perform(post("/api/v1/chat")
+        mockMvc.perform(post("/api/v1/chat").principal(TestScopes.USER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\" \"}"))
                 .andExpect(status().isBadRequest());
@@ -53,11 +54,11 @@ class ChatControllerTests {
         ChatSessionService sessions = mock(ChatSessionService.class);
         java.util.UUID sessionId = java.util.UUID.randomUUID();
         var user = new org.springframework.security.authentication.TestingAuthenticationToken("user", null);
-        when(ragService.answer(eq("question"), org.mockito.ArgumentMatchers.anyList()))
+        when(ragService.answer(eq("question"), org.mockito.ArgumentMatchers.anyList(), eq(TestScopes.ACME)))
                 .thenThrow(new IllegalStateException("model down"));
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
-                () -> new ChatController(ragService, sessions).chat(
+                () -> new ChatController(ragService, sessions, TestScopes.users()).chat(
                         new com.beelive.rag_eval.model.ChatRequest("question", null, sessionId, null), user));
 
         var order = org.mockito.Mockito.inOrder(sessions);
@@ -70,12 +71,12 @@ class ChatControllerTests {
     void ignoresSourceIdsSuppliedByTheClient() throws Exception {
         RagService ragService = mock(RagService.class);
         var safeHistory = List.of(new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "hi", List.of()));
-        when(ragService.answer(eq("question"), eq(safeHistory))).thenReturn(new LLMTestCase(
+        when(ragService.answer(eq("question"), eq(safeHistory), eq(TestScopes.ACME))).thenReturn(new LLMTestCase(
                 "question", "answer", null, List.of(), List.of()));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
-                new ChatController(ragService, mock(ChatSessionService.class))).build();
+                new ChatController(ragService, mock(ChatSessionService.class), TestScopes.users())).build();
 
-        mockMvc.perform(post("/api/v1/chat")
+        mockMvc.perform(post("/api/v1/chat").principal(TestScopes.USER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"message":"question","history":[

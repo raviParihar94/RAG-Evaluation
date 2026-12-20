@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.evaluator.GroundednessVerifier;
 import com.beelive.rag_eval.model.LLMTestCase;
 import org.junit.jupiter.api.Test;
@@ -44,14 +45,14 @@ class RagServiceTests {
         ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
         GroundednessVerifier groundednessVerifier = mock(GroundednessVerifier.class);
         when(chatClientBuilder.build()).thenReturn(chatClient);
-        when(hybridRetrievalService.retrieve("unknown", 8, 0.0)).thenReturn(List.of());
+        when(hybridRetrievalService.retrieve("unknown", 8, 0.0, TestScopes.ACME)).thenReturn(List.of());
         when(modelRerankerService.rerank("unknown", List.of(), 3)).thenReturn(List.of());
 
         RagService service = new RagService(
                 chatClientBuilder, vectorStore, hybridRetrievalService, modelRerankerService,
                 groundednessVerifier, 8, 3, 0.0, false);
 
-        LLMTestCase result = service.executePipeline("unknown", "expected");
+        LLMTestCase result = service.executePipeline("unknown", "expected", TestScopes.ACME);
 
         assertEquals("I do not have enough relevant source information to answer this question.",
                 result.actualOutput());
@@ -64,17 +65,19 @@ class RagServiceTests {
         ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
         HybridRetrievalService retrieval = mock(HybridRetrievalService.class);
         ModelRerankerService reranker = mock(ModelRerankerService.class);
-        when(retrieval.retrieveByIds(java.util.Set.of("stale"))).thenReturn(List.of());
+        when(retrieval.retrieveByIds(java.util.Set.of("stale"), TestScopes.ACME)).thenReturn(List.of());
         when(retrieval.retrieve(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0))).thenReturn(List.of());
+                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0),
+                org.mockito.ArgumentMatchers.eq(TestScopes.ACME))).thenReturn(List.of());
         RagService service = new RagService(chatClientBuilder, mock(VectorStore.class), retrieval, reranker,
                 mock(GroundednessVerifier.class), 8, 3, 0.0, false);
 
         service.answer("follow-up", List.of(new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto(
-                "assistant", "earlier answer", List.of("stale"))));
+                "assistant", "earlier answer", List.of("stale"))), TestScopes.ACME);
 
         verify(retrieval).retrieve(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0));
+                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0),
+                org.mockito.ArgumentMatchers.eq(TestScopes.ACME));
     }
 
     @Test
@@ -93,7 +96,7 @@ class RagServiceTests {
         RagService service = new RagService(ChatClient.builder(model), mock(VectorStore.class), retrieval,
                 reranker, mock(GroundednessVerifier.class), 8, 3, 0.0, false);
 
-        assertEquals("It is 5.", service.answer("What is the cost?").actualOutput());
+        assertEquals("It is 5.", service.answer("What is the cost?", null, TestScopes.ACME).actualOutput());
 
         var prompt = org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
         verify(model).call(prompt.capture());
@@ -111,7 +114,7 @@ class RagServiceTests {
                 mock(HybridRetrievalService.class), mock(ModelRerankerService.class),
                 mock(GroundednessVerifier.class), 8, 3, 0.0, false);
 
-        service.answer("my private salary question");
+        service.answer("my private salary question", null, TestScopes.ACME);
 
         org.junit.jupiter.api.Assertions.assertTrue(output.getAll().contains("Executing RAG"));
         org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("private salary"));
@@ -123,14 +126,14 @@ class RagServiceTests {
         ModelRerankerService reranker = mock(ModelRerankerService.class);
         Document office = new Document("office-id", "The office is in Pune.", java.util.Map.of());
         Document leave = new Document("leave-id", "20 days of leave.", java.util.Map.of());
-        when(retrieval.retrieve("Where is the office?", 8, 0.0)).thenReturn(List.of(office, leave));
-        when(retrieval.retrieveByIds(java.util.Set.of("leave-id"))).thenReturn(List.of(leave));
+        when(retrieval.retrieve("Where is the office?", 8, 0.0, TestScopes.ACME)).thenReturn(List.of(office, leave));
+        when(retrieval.retrieveByIds(java.util.Set.of("leave-id"), TestScopes.ACME)).thenReturn(List.of(leave));
         RagService service = new RagService(mock(ChatClient.Builder.class), mock(VectorStore.class), retrieval,
                 reranker, mock(GroundednessVerifier.class), 8, 3, 0.0, false);
 
         service.answer("Where is the office?", List.of(
                 new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "old", List.of("old-id")),
-                new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "20 days", List.of("leave-id"))));
+                new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "20 days", List.of("leave-id"))), TestScopes.ACME);
 
         verify(reranker).rerank(org.mockito.ArgumentMatchers.contains("Where is the office?"),
                 org.mockito.ArgumentMatchers.eq(List.of(office, leave)), org.mockito.ArgumentMatchers.eq(3));

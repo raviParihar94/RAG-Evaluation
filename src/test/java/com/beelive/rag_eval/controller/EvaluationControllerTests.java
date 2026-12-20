@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.evaluator.BatchEvaluationService;
 import com.beelive.rag_eval.model.EvaluationReport;
 import com.beelive.rag_eval.model.LLMTestCase;
@@ -48,7 +49,8 @@ class EvaluationControllerTests {
                 ragService,
                 evaluationService,
                 batchEvaluationService,
-                datasetGeneratorService);
+                datasetGeneratorService,
+                TestScopes.users());
         MockMvc mockMvc = standaloneSetup(controller).build();
 
         mockMvc.perform(post("/api/v1/evaluations/seed-and-run")

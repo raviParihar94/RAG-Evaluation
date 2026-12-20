@@ -2,6 +2,7 @@ package com.beelive.rag_eval.service;
 
 
 import com.beelive.rag_eval.evaluator.GroundednessVerifier;
+import com.beelive.rag_eval.model.AccessScope;
 import com.beelive.rag_eval.model.ChatRequest.ChatMessageDto;
 import com.beelive.rag_eval.model.LLMTestCase;
 import org.slf4j.Logger;
@@ -74,24 +75,13 @@ public class RagService {
         this.rerankTopK = rerankTopK;
     }
 
-    public LLMTestCase executePipeline(String userQuery, String expectedOutput) {
-        return executePipeline(userQuery, expectedOutput, List.of());
-    }
-
-    public LLMTestCase answer(String userQuery) {
-        return executePipeline(userQuery, null, List.of());
-    }
-
-    public LLMTestCase answer(String userQuery, List<ChatMessageDto> history) {
+    public LLMTestCase answer(String userQuery, List<ChatMessageDto> history, AccessScope scope) {
         String retrievalQuery = buildRetrievalQuery(userQuery, history);
-        return executePipeline(userQuery, retrievalQuery, null, lastCitedSourceIds(history));
+        return executePipeline(userQuery, retrievalQuery, null, lastCitedSourceIds(history), scope);
     }
 
-    public LLMTestCase executePipeline(
-            String userQuery,
-            String expectedOutput,
-            List<String> expectedSourceDocumentIds) {
-        return executePipeline(userQuery, userQuery, expectedOutput, Set.of());
+    public LLMTestCase executePipeline(String userQuery, String expectedOutput, AccessScope scope) {
+        return executePipeline(userQuery, userQuery, expectedOutput, Set.of(), scope);
     }
 
     private Set<String> lastCitedSourceIds(List<ChatMessageDto> history) {
@@ -111,17 +101,18 @@ public class RagService {
             String searchQuery,
             String userQuery,
             String expectedOutput,
-            Set<String> previouslyCitedIds) {
+            Set<String> previouslyCitedIds,
+            AccessScope scope) {
         // Questions can contain personal data, so only their size is logged.
         log.info("Executing RAG retrieval and response generation (question length: {})", userQuery.length());
 
         // Search for every question so the user can change topic. The last cited chunks stay candidates
         // because a follow-up such as "is that per year?" cannot be found by searching its own words.
         Map<String, Document> candidates = new LinkedHashMap<>();
-        this.hybridRetrievalService.retrieve(searchQuery, this.retrievalTopK, minSimilarity)
+        this.hybridRetrievalService.retrieve(searchQuery, this.retrievalTopK, minSimilarity, scope)
                 .forEach(document -> candidates.put(document.getId(), document));
         if (!previouslyCitedIds.isEmpty()) {
-            this.hybridRetrievalService.retrieveByIds(previouslyCitedIds)
+            this.hybridRetrievalService.retrieveByIds(previouslyCitedIds, scope)
                     .forEach(document -> candidates.putIfAbsent(document.getId(), document));
         }
         List<Document> documents = List.copyOf(candidates.values());
