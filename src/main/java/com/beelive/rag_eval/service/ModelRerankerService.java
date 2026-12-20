@@ -44,7 +44,9 @@ public class ModelRerankerService {
             if (scores.isEmpty()) {
                 return fallback(candidates, topK);
             }
+            // A zero means the passage does not help. If all are zero, the caller refuses to answer.
             return scores.entrySet().stream()
+                    .filter(entry -> entry.getValue() > 0.0)
                     .sorted(Map.Entry.<Integer, Double>comparingByValue().reversed())
                     .limit(topK)
                     .map(entry -> candidates.get(entry.getKey()).mutate().score(entry.getValue()).build())
