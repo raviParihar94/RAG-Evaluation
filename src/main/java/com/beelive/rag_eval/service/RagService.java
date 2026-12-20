@@ -91,8 +91,12 @@ public class RagService {
         log.info("Executing RAG retrieval and response generation for query: {}", userQuery);
 
         List<Document> documents = allowedSourceDocumentIds.isEmpty()
-            ? this.hybridRetrievalService.retrieve(userQuery, this.retrievalTopK, minSimilarity)
+            ? List.of()
             : this.hybridRetrievalService.retrieveByIds(allowedSourceDocumentIds);
+        // Re-indexing a document replaces its chunk IDs, so earlier citations may no longer exist.
+        if (documents.isEmpty()) {
+            documents = this.hybridRetrievalService.retrieve(userQuery, this.retrievalTopK, minSimilarity);
+        }
         documents = this.modelRerankerService.rerank(userQuery, documents, this.rerankTopK);
         List<String> contexts = documents.stream().map(Document::getText).toList();
         List<String> documentIds = documents.stream().map(Document::getId).toList();

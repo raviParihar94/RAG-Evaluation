@@ -68,4 +68,21 @@ class RagServiceTests {
         org.mockito.Mockito.verifyNoInteractions(chatClient);
     }
 
+    @Test
+    void searchesAgainWhenPreviouslyCitedChunksNoLongerExist() {
+        ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
+        HybridRetrievalService retrieval = mock(HybridRetrievalService.class);
+        ModelRerankerService reranker = mock(ModelRerankerService.class);
+        when(retrieval.retrieveByIds(java.util.Set.of("stale"))).thenReturn(List.of());
+        when(retrieval.retrieve(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0))).thenReturn(List.of());
+        RagService service = new RagService(chatClientBuilder, mock(VectorStore.class), retrieval, reranker,
+                mock(GroundednessVerifier.class), 8, 3, 0.0, false);
+
+        service.answer("follow-up", List.of(new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto(
+                "assistant", "earlier answer", List.of("stale"))));
+
+        verify(retrieval).retrieve(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(8), org.mockito.ArgumentMatchers.eq(0.0));
+    }
 }

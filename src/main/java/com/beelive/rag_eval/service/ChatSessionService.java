@@ -13,6 +13,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Service
@@ -109,7 +110,7 @@ public class ChatSessionService {
         if (sessionId == null || jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM chat_sessions WHERE id = ? AND user_id = ?",
                 Integer.class, sessionId, requireUserId(userId)) == 0) {
-            throw new IllegalArgumentException("Chat session was not found");
+            throw new NoSuchElementException("Chat session was not found");
         }
     }
 

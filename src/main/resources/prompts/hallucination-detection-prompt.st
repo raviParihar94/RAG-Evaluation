@@ -10,7 +10,7 @@ Answer to verify:
 {answer}
 
 Return ONLY valid JSON with this exact shape (no markdown, no code blocks):
-{"score": 0.0, "ungroundedClaims": ["claim1", "claim2"], "reasoning": "brief explanation"}
+\{"score": <number between 0.0 and 1.0>, "ungroundedClaims": ["claim1", "claim2"], "reasoning": "brief explanation"\}
 
 Score must be between 0.0 and 1.0:
 - 1.0: Every claim in the answer is clearly supported by the context

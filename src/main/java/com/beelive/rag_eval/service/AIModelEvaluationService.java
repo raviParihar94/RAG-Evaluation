@@ -9,6 +9,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class AIModelEvaluationService {
@@ -29,7 +30,7 @@ public class AIModelEvaluationService {
         }
         String prompt = new PromptTemplate(promptResource).render(Map.of(
                 "input", testCase.input(),
-                "expectedOutput", testCase.expectedOutput(),
+                "expectedOutput", Objects.requireNonNullElse(testCase.expectedOutput(), ""),
                 "actualOutput", testCase.actualOutput(),
                 "context", String.join("\n---\n", testCase.retrievalContext()),
                 "sourceIds", String.join(", ", testCase.retrievalContextDocumentIds())

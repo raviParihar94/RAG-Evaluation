@@ -128,7 +128,7 @@ public class GroundednessVerifier {
 
             return new ClaimVerificationResult(
                     Math.max(0.0, Math.min(1.0, response.score())),
-                    response.ungroundedClaims(),
+                    response.ungroundedClaims() == null ? List.of() : response.ungroundedClaims(),
                     response.reasoning()
             );
         } catch (Exception e) {

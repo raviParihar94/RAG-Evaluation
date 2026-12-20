@@ -87,14 +87,15 @@ public class HybridRetrievalService {
             return List.of();
         }
 
-        // Fallback using plainto_tsquery or ILIKE when websearch produces no hits on stop-words
+        // plainto_tsquery requires every term to match, which natural-language questions rarely satisfy.
+        // Match any term instead and let ts_rank_cd order the results.
         return jdbcTemplate.query("""
                 SELECT id, content, metadata, ts_rank_cd(
-                    to_tsvector('english', content),
-                    plainto_tsquery('english', ?)
+                    to_tsvector('english', content), terms.query
                 ) AS keyword_score
-                FROM vector_store
-                WHERE to_tsvector('english', content) @@ plainto_tsquery('english', ?)
+                FROM vector_store,
+                     (SELECT replace(plainto_tsquery('english', ?)::text, '&', '|')::tsquery AS query) terms
+                WHERE to_tsvector('english', content) @@ terms.query
                 ORDER BY keyword_score DESC
                 LIMIT ?
                 """, (resultSet, rowNumber) -> {
@@ -104,7 +105,7 @@ public class HybridRetrievalService {
                     .text(resultSet.getString("content"))
                     .metadata(metadata)
                     .build();
-        }, query, query, topK);
+        }, query, topK);
     }
 
     private Map<String, Object> parseMetadata(String metadataJson) {

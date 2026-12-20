@@ -39,4 +39,23 @@ class EvaluationServiceTests {
 
         assertTrue(!report.overallPassed());
     }
+
+    @Test
+    void recordsFailedMetricWhenJudgeResponseIsMalformed() {
+        Evaluator malformed = mock(Evaluator.class);
+        Evaluator healthy = mock(Evaluator.class);
+        LLMTestCase testCase = new LLMTestCase("query", "answer", "expected", List.of("context"));
+        when(malformed.getMetricName()).thenReturn("Faithfulness");
+        when(malformed.evaluate(testCase, 0.7))
+                .thenThrow(tools.jackson.databind.exc.MismatchedInputException.from(null, double.class, "null score"));
+        when(healthy.evaluate(testCase, 0.7)).thenReturn(new MetricResult("other", 0.9, "good", true));
+
+        EvaluationReport report = new EvaluationService(List.of(malformed, healthy))
+                .evaluateTestCase(testCase, 0.7);
+
+        assertTrue(!report.overallPassed());
+        assertTrue(report.results().size() == 2);
+        assertTrue(report.results().get(0).reason().startsWith("Evaluation failed"));
+        assertTrue(report.results().get(1).passed());
+    }
 }

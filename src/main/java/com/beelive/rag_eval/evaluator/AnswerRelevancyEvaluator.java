@@ -12,6 +12,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Objects;
 
 @Component
 public class AnswerRelevancyEvaluator implements Evaluator {
@@ -44,7 +45,7 @@ public class AnswerRelevancyEvaluator implements Evaluator {
                 .entity(EvaluationResponse.class);
 
         double score = Math.max(0.0, Math.min(1.0, response.score()));
-        return new MetricResult(METRIC_NAME, score, response.reason(), score >= threshold);
+        return new MetricResult(METRIC_NAME, score, Objects.requireNonNullElse(response.reason(), ""), score >= threshold);
     }
 
     @Override

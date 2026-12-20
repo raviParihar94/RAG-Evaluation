@@ -64,9 +64,11 @@ public class IngestionService {
                 )
                 """);
         jdbcTemplate.execute("""
-                CREATE INDEX IF NOT EXISTS vector_store_content_fts_idx
-                ON vector_store USING gin (to_tsvector('simple', content))
+                CREATE INDEX IF NOT EXISTS vector_store_content_english_fts_idx
+                ON vector_store USING gin (to_tsvector('english', content))
                 """);
+        // The previous index used the 'simple' configuration, which keyword search never queries.
+        jdbcTemplate.execute("DROP INDEX IF EXISTS vector_store_content_fts_idx");
     }
 
     /**
@@ -89,7 +91,6 @@ public class IngestionService {
 
     @Transactional
     public IngestionResult ingest(String text, IngestionMetadata metadata) {
-        System.out.println(" ingest calling ==========================================>>> ");
         String contentHash = sha256(text);
         ExistingDocument existing = findExisting(metadata.tenant(), metadata.documentId());
         if (existing != null
@@ -100,13 +101,11 @@ public class IngestionService {
         }
 
         List<String> chunks = chunker.chunk(text);
-        System.out.println(" chunked  ==========================================>>> ");
 
 
         // Safely delete previous vector entries using valid UUID formats
         List<String> rawPreviousChunkIds = findChunkIds(metadata.tenant(), metadata.documentId());
 
-        System.out.println(" rawPreviousChunkIds  ==========================================>>> "+ rawPreviousChunkIds);
 
         if (!rawPreviousChunkIds.isEmpty()) {
             List<String> safePreviousUuids = rawPreviousChunkIds.stream()
@@ -134,7 +133,6 @@ public class IngestionService {
         for (int index = 0; index < chunks.size(); index++) {
             String rawSeed = metadata.tenant() + ":" + metadata.documentId() + ":" + contentHash + ":" + index;
             String uuidChunkId = UUID.nameUUIDFromBytes(rawSeed.getBytes(StandardCharsets.UTF_8)).toString();
-            System.out.println("uuidChunkId "+ uuidChunkId);
             chunkIds.add(uuidChunkId);
 
             Map<String, Object> documentMetadata = new HashMap<>();

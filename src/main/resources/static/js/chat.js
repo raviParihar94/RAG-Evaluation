@@ -43,14 +43,14 @@ async function responseError(response, fallback) {
 function addMessage(text, type, sourceIds = []) {
     const message = document.createElement('div');
     message.className = `message ${type}`;
-    message.innerHTML = `<div class="avatar">${type === 'user' ? 'You' : 'R'}</div><div><div class="bubble"></div></div>`;
+    message.innerHTML = `<div class="message-content"><div class="avatar">${type === 'user' ? 'You' : 'R'}</div><div><div class="bubble"></div></div></div>`;
     message.querySelector('.bubble').textContent = text;
     if (sourceIds.length) {
         const sources = document.createElement('div');
         sources.className = 'sources';
         sources.textContent = 'Sources: ';
         sourceIds.forEach(id => { const tag = document.createElement('span'); tag.textContent = id; sources.appendChild(tag); });
-        message.querySelector('div:last-child').appendChild(sources);
+        message.querySelector('.bubble').parentElement.appendChild(sources);
     }
     messages.appendChild(message);
     messages.scrollTop = messages.scrollHeight;
@@ -79,7 +79,7 @@ function renderSessions(sessions) {
         button.className = `session-item${session.id === currentSessionId ? ' active' : ''}`;
         button.textContent = session.title;
         button.title = session.title;
-        button.addEventListener('click', () => loadSession(session.id));
+        button.addEventListener('click', () => loadSession(session.id).catch(error => addMessage(error.message, 'assistant')));
         sessionList.appendChild(button);
     });
 }
@@ -121,13 +121,13 @@ form.addEventListener('submit', async event => {
     const loading = addMessage('Searching your knowledge base…', 'assistant');
     try {
         const response = await fetch('/api/v1/chat', { method:'POST', headers:authHeaders(true), body:JSON.stringify({message, sessionId: currentSessionId}) });
-        const data = await response.json().catch(() => ({}));
         if (!response.ok) throw await responseError(response, 'I could not process that request.');
+        const data = await response.json();
         loading.remove(); addMessage(data.answer, 'assistant', data.sourceDocumentIds || []);
         currentSessionId = data.sessionId || currentSessionId;
         await refreshSessions();
     } catch (error) { loading.remove(); addMessage(error.message, 'assistant'); }
-    finally { sendButton.disabled = false; input.focus(); }
+    finally { sendButton.disabled = !accessToken; input.focus(); }
 });
 
 async function initialize() {

@@ -4,7 +4,6 @@ metadata:
   name: rag-evaluation
 ---
 apiVersion: v1
-apiVersion: v1
 kind: ConfigMap
 metadata:
   name: postgres-init

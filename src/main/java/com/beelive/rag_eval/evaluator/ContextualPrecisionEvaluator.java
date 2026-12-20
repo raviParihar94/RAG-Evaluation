@@ -11,6 +11,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Objects;
 
 @Component
 public class ContextualPrecisionEvaluator implements Evaluator {
@@ -34,7 +35,7 @@ public class ContextualPrecisionEvaluator implements Evaluator {
         PromptTemplate template = new PromptTemplate(this.promptResource);
         String renderedPrompt = template.render(Map.of(
                 "input", testCase.input(),
-                "expectedOutput", testCase.expectedOutput(),
+                "expectedOutput", Objects.requireNonNullElse(testCase.expectedOutput(), ""),
                 "context", String.join("\n---\n", testCase.retrievalContext())
         ));
 
@@ -44,7 +45,7 @@ public class ContextualPrecisionEvaluator implements Evaluator {
                 .entity(EvaluationResponse.class);
 
         double score = Math.max(0.0, Math.min(1.0, response.score()));
-        return new MetricResult(METRIC_NAME, score, response.reason(), score >= threshold);
+        return new MetricResult(METRIC_NAME, score, Objects.requireNonNullElse(response.reason(), ""), score >= threshold);
     }
 
     @Override

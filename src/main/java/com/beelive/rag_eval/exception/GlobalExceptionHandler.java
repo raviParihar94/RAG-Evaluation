@@ -3,12 +3,17 @@ package com.beelive.rag_eval.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.util.NoSuchElementException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -17,12 +22,36 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex, HttpServletRequest request) {
-        log.error("Error handling {} {}", request.getMethod(), request.getRequestURI(), ex);
+        HttpStatusCode status = resolveStatus(ex);
+        if (status.is5xxServerError()) {
+            log.error("Error handling {} {}", request.getMethod(), request.getRequestURI(), ex);
+        } else {
+            log.warn("Rejected {} {} with {}", request.getMethod(), request.getRequestURI(), status.value(), ex);
+        }
 
         ErrorResponse body = new ErrorResponse(
-                Instant.now(), HttpStatus.INTERNAL_SERVER_ERROR.value(), ex.getMessage(), request.getRequestURI()
+                Instant.now(), status.value(), ex.getMessage(), request.getRequestURI()
         );
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        return ResponseEntity.status(status).body(body);
+    }
+
+    private HttpStatusCode resolveStatus(Exception ex) {
+        // Spring MVC exceptions (missing parameters, unsupported methods, oversized uploads) carry their own status.
+        if (ex instanceof org.springframework.web.ErrorResponse springError) {
+            return springError.getStatusCode();
+        }
+        if (ex instanceof AuthenticationException) {
+            return HttpStatus.UNAUTHORIZED;
+        }
+        if (ex instanceof NoSuchElementException) {
+            return HttpStatus.NOT_FOUND;
+        }
+        if (ex instanceof IllegalArgumentException
+                || ex instanceof HttpMessageNotReadableException
+                || ex instanceof TypeMismatchException) {
+            return HttpStatus.BAD_REQUEST;
+        }
+        return HttpStatus.INTERNAL_SERVER_ERROR;
     }
 }
 

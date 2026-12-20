@@ -6,7 +6,7 @@ This guide covers every supported way to run the RAG Evaluation application loca
 
 Install and start the following tools:
 
-- JDK 26 (required when running Maven locally)
+- JDK 21 or newer (when running Maven locally)
 - Docker Desktop, including its Kubernetes feature for the Kubernetes scenario
 - Maven (or the included Maven wrapper)
 - `kubectl` for Kubernetes
@@ -19,7 +19,7 @@ docker version
 kubectl version --client
 ```
 
-The project targets Java 26. If Maven selects another JDK, set it for the current shell:
+The project targets Java 21. If Maven selects an older JDK, set it for the current shell:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-26.0.2"
@@ -204,9 +204,9 @@ docker logs rag-evaluation-app
 
 ## Common issues
 
-### Maven reports `release version 26 not supported`
+### Maven reports `release version 21 not supported`
 
-Maven is using an older JDK. Set `JAVA_HOME` and `Path` to JDK 26 as shown in the prerequisites, then rerun Maven.
+Maven is using an older JDK. Set `JAVA_HOME` and `Path` to JDK 21 or newer as shown in the prerequisites, then rerun Maven.
 
 ### Kubernetes app fails with PostgreSQL password authentication
 
