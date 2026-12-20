@@ -45,4 +45,24 @@ class GoldenEvaluationServiceTests {
         assertEquals(0.5, report.citationPrecision());
         assertEquals(0.01, report.costPerRequest());
     }
+
+    @Test
+    void matchesStableDocumentIdsAndCountsEachDocumentOnce() {
+        RagService ragService = mock(RagService.class);
+        EvaluationService evaluationService = mock(EvaluationService.class);
+        GoldenTestCase goldenCase = new GoldenTestCase(
+                "question", "answer", List.of("leave-policy"), List.of(), false, false);
+        LLMTestCase testCase = new LLMTestCase("question", "answer", "answer", List.of("a", "b", "c"),
+                List.of("chunk-1", "chunk-2", "chunk-3"), List.of("leave-policy", "leave-policy", "office"));
+        when(ragService.executePipeline(eq("question"), eq("answer"), anyList())).thenReturn(testCase);
+        when(evaluationService.evaluateTestCase(eq(testCase), anyDouble()))
+                .thenReturn(new EvaluationReport(testCase, List.of(), true));
+
+        GoldenEvaluationReport report = new GoldenEvaluationService(ragService, evaluationService, 0.0)
+                .evaluate(List.of(goldenCase), 0.7);
+
+        assertEquals(1.0, report.recallAtK());
+        assertEquals(2.0 / 3, report.precisionAtK(), 1e-9);
+        assertEquals(1.0, report.ndcgAtK());
+    }
 }

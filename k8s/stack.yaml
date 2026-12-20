@@ -41,6 +41,12 @@ spec:
       containers:
         - name: postgres
           image: pgvector/pgvector:pg17
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
           ports:
             - name: postgres
               containerPort: 5432
@@ -109,6 +115,12 @@ spec:
       containers:
         - name: ollama
           image: ollama/ollama:0.32.5
+          resources:
+            requests:
+              cpu: "1"
+              memory: 3Gi
+            limits:
+              memory: 6Gi
           command: ["/bin/sh", "-c"]
           args:
             - ollama serve & server_pid=$!; until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull llama3.2:1b; ollama pull nomic-embed-text; wait $server_pid
@@ -161,6 +173,12 @@ spec:
       containers:
         - name: app
           image: rag-evaluation-demo:latest
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -178,6 +196,11 @@ spec:
                 secretKeyRef:
                   name: postgres-secret
                   key: POSTGRES_PASSWORD
+            - name: APP_AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-auth-secret
+                  key: JWT_SECRET
             - name: OLLAMA_BASE_URL
               value: http://ollama:11434
             - name: OLLAMA_CHAT_MODEL
@@ -185,12 +208,14 @@ spec:
             - name: OLLAMA_EMBEDDING_MODEL
               value: nomic-embed-text
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/readiness
               port: http
             initialDelaySeconds: 15
             periodSeconds: 10
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/liveness
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
