@@ -44,12 +44,13 @@ public class ModelRerankerService {
             if (scores.isEmpty()) {
                 return fallback(candidates, topK);
             }
-            // A zero means the passage does not help. If all are zero, the caller refuses to answer.
-            return scores.entrySet().stream()
-                    .filter(entry -> entry.getValue() > 0.0)
-                    .sorted(Map.Entry.<Integer, Double>comparingByValue().reversed())
+            // Scores only set the order. Small models often give the right passage a zero or leave it out,
+            // so dropping those passages made the app refuse questions it could answer.
+            return java.util.stream.IntStream.range(0, candidates.size())
+                    .boxed()
+                    .sorted(Comparator.comparing((Integer index) -> scores.getOrDefault(index, 0.0)).reversed())
                     .limit(topK)
-                    .map(entry -> candidates.get(entry.getKey()).mutate().score(entry.getValue()).build())
+                    .map(index -> candidates.get(index).mutate().score(scores.getOrDefault(index, 0.0)).build())
                     .toList();
         }
         catch (RuntimeException exception) {
