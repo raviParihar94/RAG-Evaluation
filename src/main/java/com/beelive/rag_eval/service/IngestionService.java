@@ -12,7 +12,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +39,7 @@ public class IngestionService {
     private final JdbcTemplate jdbcTemplate;
     private final VectorStore vectorStore;
     private final SemanticChunkerService chunker;
+    private TransactionOperations transactions = TransactionOperations.withoutTransaction();
 
     @Value("${rag.ingestion.database.query-timeout-seconds:30}")
     private int queryTimeoutSeconds = 30;
@@ -49,6 +54,11 @@ public class IngestionService {
         this.jdbcTemplate = jdbcTemplate;
         this.vectorStore = vectorStore;
         this.chunker = chunker;
+    }
+
+    @Autowired
+    void setTransactionManager(PlatformTransactionManager transactionManager) {
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     @PostConstruct
@@ -191,7 +201,8 @@ public class IngestionService {
                 .filter(value -> value != null)
                 .map(Object::toString)
                 .collect(Collectors.joining("\n\n"));
-        return ingest(text, metadata);
+        // Calling ingest() on this object skips its @Transactional proxy, so open the transaction here.
+        return transactions.execute(status -> ingest(text, metadata));
     }
 
     private List<Map<String, Object>> readRows(String query) {
