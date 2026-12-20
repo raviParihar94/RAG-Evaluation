@@ -9,6 +9,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,9 @@ public class IngestionService {
     private final JdbcTemplate jdbcTemplate;
     private final VectorStore vectorStore;
     private final SemanticChunkerService chunker;
+
+    @Value("${rag.retrieval.text-search-language:english}")
+    private String textSearchLanguage = "english";
 
     public IngestionService(
             JdbcTemplate jdbcTemplate,
@@ -64,9 +68,9 @@ public class IngestionService {
                 )
                 """);
         jdbcTemplate.execute("""
-                CREATE INDEX IF NOT EXISTS vector_store_content_english_fts_idx
-                ON vector_store USING gin (to_tsvector('english', content))
-                """);
+                CREATE INDEX IF NOT EXISTS vector_store_content_%1$s_fts_idx
+                ON vector_store USING gin (to_tsvector('%1$s', content))
+                """.formatted(HybridRetrievalService.requireValidLanguage(textSearchLanguage)));
         // The previous index used the 'simple' configuration, which keyword search never queries.
         jdbcTemplate.execute("DROP INDEX IF EXISTS vector_store_content_fts_idx");
     }

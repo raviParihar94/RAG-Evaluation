@@ -6,6 +6,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -18,6 +19,9 @@ public class HybridRetrievalService {
     private final VectorStore vectorStore;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+
+    @Value("${rag.retrieval.text-search-language:english}")
+    private String textSearchLanguage = "english";
 
     public HybridRetrievalService(
             VectorStore vectorStore,
@@ -82,6 +86,14 @@ public class HybridRetrievalService {
                 documentIds.toArray());
     }
 
+    /** The name becomes part of the SQL so PostgreSQL can use the matching index. Bind parameters prevent that. */
+    static String requireValidLanguage(String language) {
+        if (language == null || !language.matches("[a-z_]{1,63}")) {
+            throw new IllegalArgumentException("Invalid text search language: " + language);
+        }
+        return language;
+    }
+
     private List<Document> keywordSearch(String query, int topK) {
         if (query == null || query.isBlank()) {
             return List.of();
@@ -91,14 +103,14 @@ public class HybridRetrievalService {
         // Match any term instead and let ts_rank_cd order the results.
         return jdbcTemplate.query("""
                 SELECT id, content, metadata, ts_rank_cd(
-                    to_tsvector('english', content), terms.query
+                    to_tsvector('%1$s', content), terms.query
                 ) AS keyword_score
                 FROM vector_store,
-                     (SELECT replace(plainto_tsquery('english', ?)::text, '&', '|')::tsquery AS query) terms
-                WHERE to_tsvector('english', content) @@ terms.query
+                     (SELECT replace(plainto_tsquery('%1$s', ?)::text, '&', '|')::tsquery AS query) terms
+                WHERE to_tsvector('%1$s', content) @@ terms.query
                 ORDER BY keyword_score DESC
                 LIMIT ?
-                """, (resultSet, rowNumber) -> {
+                """.formatted(requireValidLanguage(textSearchLanguage)), (resultSet, rowNumber) -> {
             Map<String, Object> metadata = parseMetadata(resultSet.getString("metadata"));
             return Document.builder()
                     .id(resultSet.getString("id"))
