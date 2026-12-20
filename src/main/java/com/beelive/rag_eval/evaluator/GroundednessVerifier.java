@@ -2,14 +2,15 @@ package com.beelive.rag_eval.evaluator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.beelive.rag_eval.config.JudgeModelConfiguration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
-import java.util.regex.Pattern;
 
 /**
  * Independent verification component that checks if factual claims in the answer
@@ -25,7 +26,7 @@ public class GroundednessVerifier {
     @Value("classpath:prompts/hallucination-detection-prompt.st")
     private Resource hallucinationPromptResource;
 
-    public GroundednessVerifier(ChatClient.Builder chatClientBuilder) {
+    public GroundednessVerifier(@Qualifier(JudgeModelConfiguration.JUDGE) ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
     }
 
@@ -47,7 +48,7 @@ public class GroundednessVerifier {
         combinedScore = Math.max(0.0, Math.min(1.0, combinedScore));
 
         List<String> ungroundedClaims = claimResult.ungroundedClaims();
-        List<String> hallucinations = filterConfidentHallucinations(ungroundedClaims, context);
+        List<String> hallucinations = filterConfidentHallucinations(ungroundedClaims);
 
         return new GroundednessResult(
                 combinedScore,
@@ -138,38 +139,13 @@ public class GroundednessVerifier {
     }
 
     /**
-     * Filters to only high-confidence hallucinations.
-     * Removes minor variations and focuses on substantial factual errors.
+     * Drops fragments too short to be a claim. Claims are not dropped for mentioning names from the context:
+     * a false statement about a real person or company is still a hallucination.
      */
-    private List<String> filterConfidentHallucinations(List<String> claims, List<String> context) {
-        if (claims.isEmpty()) return List.of();
-
-        String contextCombined = String.join(" ", context).toLowerCase();
-        List<String> hallucinations = new ArrayList<>();
-
-        for (String claim : claims) {
-            String claimLower = claim.toLowerCase().trim();
-            
-            // Skip very short claims (might be false positives)
-            if (claimLower.length() < 10) continue;
-
-            // Skip if claim is similar to context content
-            if (isSimilarToContext(claimLower, contextCombined)) continue;
-
-            hallucinations.add(claim);
-        }
-
-        return hallucinations;
-    }
-
-    /**
-     * Checks if claim is semantically similar to context (handles paraphrasing)
-     */
-    private boolean isSimilarToContext(String claim, String context) {
-        // Extract key entities (proper nouns, specific terms)
-        Pattern entityPattern = Pattern.compile("[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)*");
-        return entityPattern.matcher(claim).results()
-                .anyMatch(m -> context.contains(m.group().toLowerCase()));
+    private List<String> filterConfidentHallucinations(List<String> claims) {
+        return claims.stream()
+                .filter(claim -> claim != null && claim.trim().length() >= 10)
+                .toList();
     }
 
     // Record classes for responses

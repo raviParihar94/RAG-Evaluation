@@ -10,8 +10,13 @@ import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +39,13 @@ public class IngestionService {
     private final JdbcTemplate jdbcTemplate;
     private final VectorStore vectorStore;
     private final SemanticChunkerService chunker;
+    private TransactionOperations transactions = TransactionOperations.withoutTransaction();
+
+    @Value("${rag.ingestion.database.query-timeout-seconds:30}")
+    private int queryTimeoutSeconds = 30;
+
+    @Value("${rag.ingestion.database.max-rows:10000}")
+    private int maxRows = 10_000;
 
     @Value("${rag.retrieval.text-search-language:english}")
     private String textSearchLanguage = "english";
@@ -45,6 +57,11 @@ public class IngestionService {
         this.jdbcTemplate = jdbcTemplate;
         this.vectorStore = vectorStore;
         this.chunker = chunker;
+    }
+
+    @Autowired
+    void setTransactionManager(PlatformTransactionManager transactionManager) {
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     @PostConstruct
@@ -122,11 +139,7 @@ public class IngestionService {
                         }
                     })
                     .collect(Collectors.toList());
-            try {
-                vectorStore.delete(safePreviousUuids);
-            } catch (Exception e) {
-                // Ignore vector store deletion failure if legacy IDs cannot be matched
-            }
+            vectorStore.delete(safePreviousUuids);
             jdbcTemplate.update("DELETE FROM rag_ingested_chunks WHERE tenant = ? AND document_id = ?",
                     metadata.tenant(), metadata.documentId());
         }
@@ -181,24 +194,41 @@ public class IngestionService {
     public IngestionResult ingestDatabaseQuery(String query, String contentColumn, IngestionMetadata metadata) {
         validateSingleSelectStatement(query);
 
-        List<Map<String, Object>> rows = jdbcTemplate.execute((ConnectionCallback<List<Map<String, Object>>>) connection -> {
-            boolean previousReadOnly = connection.isReadOnly();
-            connection.setReadOnly(true);
-            try (Statement statement = connection.createStatement();
-                 ResultSet resultSet = statement.executeQuery(query)) {
-                return extractRows(resultSet);
-            }
-            finally {
-                connection.setReadOnly(previousReadOnly);
-            }
-        });
+        List<Map<String, Object>> rows = readRows(query);
+        if (rows.size() > maxRows) {
+            throw new IllegalArgumentException("Query returned more than " + maxRows + " rows. Add a filter or LIMIT.");
+        }
 
         String text = rows.stream()
                 .map(row -> row.get(contentColumn))
                 .filter(value -> value != null)
                 .map(Object::toString)
                 .collect(Collectors.joining("\n\n"));
-        return ingest(text, metadata);
+        // Calling ingest() on this object skips its @Transactional proxy, so open the transaction here.
+        return transactions.execute(status -> ingest(text, metadata));
+    }
+
+    private List<Map<String, Object>> readRows(String query) {
+        try {
+            return jdbcTemplate.execute((ConnectionCallback<List<Map<String, Object>>>) connection -> {
+                boolean previousReadOnly = connection.isReadOnly();
+                connection.setReadOnly(true);
+                try (Statement statement = connection.createStatement()) {
+                    statement.setQueryTimeout(queryTimeoutSeconds);
+                    // One extra row shows that the limit was exceeded.
+                    statement.setMaxRows(maxRows + 1);
+                    try (ResultSet resultSet = statement.executeQuery(query)) {
+                        return extractRows(resultSet);
+                    }
+                }
+                finally {
+                    connection.setReadOnly(previousReadOnly);
+                }
+            });
+        }
+        catch (QueryTimeoutException exception) {
+            throw new IllegalArgumentException("Query took longer than " + queryTimeoutSeconds + " seconds", exception);
+        }
     }
 
     private void validateSingleSelectStatement(String query) {
