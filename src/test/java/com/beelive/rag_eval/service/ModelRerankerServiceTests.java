@@ -22,11 +22,14 @@ class ModelRerankerServiceTests {
     }
 
     @Test
-    void dropsPassagesTheModelScoresAsIrrelevant() {
-        List<Document> candidates = List.of(new Document("office"), new Document("leave"));
+    void usesScoresOnlyToOrderPassages() {
+        List<Document> candidates = List.of(new Document("office"), new Document("leave"), new Document("food"));
 
-        assertEquals(List.of("leave"), rerank("{\"items\":[{\"index\":0,\"score\":0.0},{\"index\":1,\"score\":0.9}]}", candidates));
-        assertEquals(List.of(), rerank("{\"items\":[{\"index\":1,\"score\":0.0}]}", candidates));
+        // Scored passages come first. Zero and missing scores keep the retrieval order.
+        assertEquals(List.of("leave", "office", "food"), rerank(
+                "{\"items\":[{\"index\":0,\"score\":0.0},{\"index\":1,\"score\":0.9}]}", candidates));
+        assertEquals(List.of("office", "leave", "food"), rerank(
+                "{\"items\":[{\"index\":1,\"score\":0.0}]}", candidates));
     }
 
     private static List<String> rerank(String modelResponse, List<Document> candidates) {
