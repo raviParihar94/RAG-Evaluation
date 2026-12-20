@@ -5,8 +5,10 @@ import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.model.MetricResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.beelive.rag_eval.config.JudgeModelConfiguration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
@@ -25,7 +27,7 @@ public class AnswerRelevancyEvaluator implements Evaluator {
     @Value("classpath:prompts/answer-relevancy-prompt.st")
     private Resource promptResource;
 
-    public AnswerRelevancyEvaluator(ChatClient.Builder chatClientBuilder) {
+    public AnswerRelevancyEvaluator(@Qualifier(JudgeModelConfiguration.JUDGE) ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
     }
 

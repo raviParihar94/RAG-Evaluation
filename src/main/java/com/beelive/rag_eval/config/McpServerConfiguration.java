@@ -1,8 +1,11 @@
 package com.beelive.rag_eval.config;
 
 
+import java.security.SecureRandom;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +34,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 @Configuration
 @EnableWebSecurity
 class McpServerConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(McpServerConfiguration.class);
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -67,7 +72,14 @@ class McpServerConfiguration {
     }
 
     @Bean
-    SecretKey jwtSecret(@Value("${app.auth.jwt-secret}") String secret) {
+    SecretKey jwtSecret(@Value("${app.auth.jwt-secret:}") String secret) {
+        if (secret.isBlank()) {
+            log.warn("APP_AUTH_JWT_SECRET is not set. Using a random secret: logins end when the app restarts "
+                    + "and cannot be shared between instances.");
+            byte[] random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            return new SecretKeySpec(random, "HmacSHA256");
+        }
         if (secret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32) {
             throw new IllegalArgumentException("app.auth.jwt-secret must be at least 32 bytes");
         }
@@ -100,6 +112,8 @@ class McpServerConfiguration {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/chat", "/documents/upload", "/css/**", "/js/**", "/api/auth/**", "/api/health").permitAll()
+                .requestMatchers("/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/documents/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/evaluations/**", "/api/eval/**", "/api/v1/ai-evaluations/**").hasAnyRole("ADMIN", "EVALUATOR")
                 .requestMatchers("/api/v1/chat/**").hasAnyRole("USER", "ADMIN", "EVALUATOR")

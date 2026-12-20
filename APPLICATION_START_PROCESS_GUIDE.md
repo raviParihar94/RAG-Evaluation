@@ -102,6 +102,12 @@ docker run --rm --name rag-evaluation-app --network rag-evaluation-demo-app_defa
   rag-evaluation-demo:latest
 ```
 
+To debug locally, add these options before the image name. Never enable them on a shared or public host:
+
+```powershell
+--publish 127.0.0.1:5005:5005 --env JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+```
+
 This assumes Ollama runs on the host. Start it and pull models as shown in Scenario 1 before starting the application container.
 
 Stop the application container with `Ctrl+C`, then stop Docker Compose services:
@@ -136,7 +142,11 @@ kubectl create secret generic postgres-secret --namespace rag-evaluation `
   --from-literal=POSTGRES_USER=postgres `
   --from-literal=POSTGRES_PASSWORD=$env:DB_PASSWORD `
   --dry-run=client -o yaml | kubectl apply -f -
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+# Set the three APP_AUTH_..._PASSWORD variables to strong passwords first
 kubectl create secret generic app-auth-secret --namespace rag-evaluation `
+  --from-literal=JWT_SECRET=$([Convert]::ToBase64String($bytes)) `
   --from-literal=ADMIN_PASSWORD=$env:APP_AUTH_ADMIN_PASSWORD `
   --from-literal=EVALUATOR_PASSWORD=$env:APP_AUTH_EVALUATOR_PASSWORD `
   --from-literal=USER_PASSWORD=$env:APP_AUTH_USER_PASSWORD
