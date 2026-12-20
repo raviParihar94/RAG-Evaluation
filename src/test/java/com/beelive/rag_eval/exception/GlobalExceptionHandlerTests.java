@@ -66,4 +66,11 @@ class GlobalExceptionHandlerTests {
         void body(@RequestBody Map<String, Object> body) {
         }
     }
+
+    @Test
+    void hidesInternalDetailsOfServerErrors() throws Exception {
+        mockMvc.perform(get("/fail/bug")).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.matchesPattern("Something went wrong\\. Reference: [0-9a-f-]{36}")));
+    }
 }
