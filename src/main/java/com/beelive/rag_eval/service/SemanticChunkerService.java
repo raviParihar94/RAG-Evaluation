@@ -59,13 +59,39 @@ public class SemanticChunkerService {
         return sections;
     }
 
+    /**
+     * Breaks paragraphs longer than the limit at the last line break, else the last space, else at the limit.
+     * Parsed PDFs and text files often contain no blank lines, so a whole document can be one paragraph.
+     */
+    private List<String> splitOversized(String[] paragraphs) {
+        List<String> parts = new ArrayList<>();
+        for (String paragraph : paragraphs) {
+            String remaining = paragraph.strip();
+            while (remaining.length() > maxChunkCharacters) {
+                int end = remaining.lastIndexOf('\n', maxChunkCharacters);
+                if (end <= 0) {
+                    end = remaining.lastIndexOf(' ', maxChunkCharacters);
+                }
+                if (end <= 0) {
+                    end = maxChunkCharacters;
+                }
+                parts.add(remaining.substring(0, end).strip());
+                remaining = remaining.substring(end).strip();
+            }
+            if (!remaining.isEmpty()) {
+                parts.add(remaining);
+            }
+        }
+        return parts;
+    }
+
     private void addSectionChunks(String section, List<String> chunks) {
         if (section.length() <= maxChunkCharacters) {
             chunks.add(section);
             return;
         }
         StringBuilder current = new StringBuilder();
-        for (String paragraph : section.split("\\n{2,}")) {
+        for (String paragraph : splitOversized(section.split("\\n{2,}"))) {
             if (current.length() > 0 && current.length() + paragraph.length() + 2 > maxChunkCharacters) {
                 chunks.add(current.toString().trim());
                 current.setLength(0);

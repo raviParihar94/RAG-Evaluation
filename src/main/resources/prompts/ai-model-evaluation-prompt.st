@@ -16,6 +16,6 @@ Retrieved source IDs:
 {sourceIds}
 
 Return only valid JSON with this exact shape:
-\{"answerCorrectness": 0.0, "faithfulness": 0.0, "answerRelevance": 0.0, "citationPrecision": 0.0, "refusalAccuracy": 0.0, "reason": "brief explanation"\}
+\{"answerCorrectness": <number between 0.0 and 1.0>, "faithfulness": <number between 0.0 and 1.0>, "answerRelevance": <number between 0.0 and 1.0>, "citationPrecision": <number between 0.0 and 1.0>, "refusalAccuracy": <number between 0.0 and 1.0>, "reason": "brief explanation"\}
 
 Every score must be between 0 and 1. Score refusalAccuracy as 1 when the answer correctly refuses an unanswerable question or does not invent unsupported facts.

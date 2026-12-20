@@ -7,7 +7,7 @@ Retrieved Context:
 {context}
 
 Return only valid JSON with this exact shape:
-{"score": 0.0, "reason": "brief explanation"}
+\{"score": <number between 0.0 and 1.0>, "reason": "brief explanation"\}
 
 The score must be a number between 0.0 and 1.0:
 - 1.0: Context is highly relevant and contains information needed to answer the query

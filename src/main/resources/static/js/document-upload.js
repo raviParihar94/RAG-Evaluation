@@ -40,13 +40,20 @@ form.addEventListener('submit', async event => {
     const permissions = data.get('permissions').split(',').map(value => value.trim()).filter(Boolean);
     data.delete('permissions');
     permissions.forEach(permission => data.append('permissions', permission));
+    const accessToken = localStorage.getItem('rag-access-token');
     submitButton.disabled = true;
     submitButton.querySelector('span').textContent = 'Indexing document…';
     try {
-        const response = await fetch('/api/v1/documents/file', { method: 'POST', body: data });
+        const response = await fetch('/api/v1/documents/file', {
+            method: 'POST',
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            body: data
+        });
         const payload = await response.json().catch(() => ({}));
+        if (response.status === 401) throw new Error('Open chat and sign in as an administrator, then upload again.');
+        if (response.status === 403) throw new Error('Your account cannot index documents. Sign in as an administrator.');
         if (!response.ok) throw new Error(payload.message || 'The document could not be indexed. Please try again.');
-        const update = payload.indexed ? `Indexed ${payload.chunkCount} searchable chunk${payload.chunkCount === 1 ? '' : 's'}.` : 'No changes detected; the current version is already indexed.';
+        const update = payload.reindexed ? `Indexed ${payload.chunkCount} searchable chunk${payload.chunkCount === 1 ? '' : 's'}.` : 'No changes detected; the current version is already indexed.';
         result.textContent = `${payload.documentId} is ready. ${update}`;
         result.hidden = false;
     } catch (error) {

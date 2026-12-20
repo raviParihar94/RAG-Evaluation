@@ -26,6 +26,8 @@
             --brand-hover: #1a7f64;
         }
 
+        [hidden] { display: none !important; }
+
         *, *::before, *::after {
             box-sizing: border-box;
             margin: 0;
@@ -150,7 +152,12 @@
             flex: 1;
         }
 
-        .session-list a, .session-list div {
+        .session-list button, .session-list div {
+            flex: 0 0 auto;
+            border: 0;
+            background: transparent;
+            font-family: inherit;
+            text-align: left;
             color: var(--text-secondary) !important;
             padding: 10px 12px;
             border-radius: 8px;
@@ -163,11 +170,11 @@
             transition: background 0.2s;
             background: transparent !important;
         }
-        .session-list a:hover {
+        .session-list button:hover {
             background-color: var(--bg-hover) !important;
             color: var(--text-primary) !important;
         }
-        .session-list a.active, .session-list .active {
+        .session-list .active {
             background-color: var(--bg-hover) !important;
             color: var(--text-primary) !important;
             font-weight: 500;

@@ -41,7 +41,7 @@ Spring Boot controllers
 
 ## Requirements
 
-- JDK 26, matching the project build configuration
+- JDK 21 or newer
 - Docker Desktop
 - Maven, or the included `mvnw.cmd`
 - Ollama, unless it is provided by your container or Kubernetes setup
@@ -69,7 +69,7 @@ docker compose up -d
 mvn spring-boot:run
 ```
 
-The application is available at [http://localhost:8080](http://localhost:8080).
+The application is available at [http://localhost:8081](http://localhost:8081).
 
 For a packaged application:
 
@@ -111,7 +111,7 @@ Example login:
 
 ```powershell
 $body = @{ username = "user"; password = "user123" } | ConvertTo-Json
-$login = Invoke-RestMethod http://localhost:8080/api/auth/login `
+$login = Invoke-RestMethod http://localhost:8081/api/auth/login `
   -Method Post -Body $body -ContentType "application/json"
 $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 ```
@@ -216,6 +216,9 @@ RAG_RETRIEVAL_TOP_K
 RAG_RERANK_TOP_K
 RAG_MIN_SIMILARITY
 RAG_EVALUATION_COST_PER_REQUEST
+RAG_EMBEDDING_DIMENSIONS
+MAX_UPLOAD_SIZE
+SERVER_PORT
 APP_AUTH_JWT_SECRET
 APP_AUTH_ADMIN_PASSWORD
 APP_AUTH_EVALUATOR_PASSWORD
@@ -256,6 +259,16 @@ ollama list
 ```
 
 Make sure `DB_PASSWORD` is set and that `nomic-embed-text` is installed. The embedding model configured in the application must match the model available in Ollama.
+
+### Ingestion fails with `expected 1536 dimensions, not 768`
+
+The `vector_store` table was created by an earlier version with the wrong vector size, and existing tables are not resized. Drop it along with the ingestion registry, restart the application, and ingest your documents again:
+
+```powershell
+docker exec rag-evaluation-postgres psql -U postgres -d rag_evaluation -c "DROP TABLE IF EXISTS vector_store, rag_ingested_chunks, rag_ingested_documents"
+```
+
+When you change `OLLAMA_EMBEDDING_MODEL`, set `RAG_EMBEDDING_DIMENSIONS` to that model's output size and reset the tables the same way.
 
 ### Chat returns `401`
 

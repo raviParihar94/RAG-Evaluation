@@ -20,7 +20,7 @@ class GoldenEvaluationServiceTests {
 
     @Test
     void calculatesRetrievalMetricsFromExpectedSourceIds() {
-      /*  RagService ragService = mock(RagService.class);
+        RagService ragService = mock(RagService.class);
         EvaluationService evaluationService = mock(EvaluationService.class);
         GoldenEvaluationService service = new GoldenEvaluationService(ragService, evaluationService, 0.01);
         GoldenTestCase goldenCase = new GoldenTestCase(
@@ -43,6 +43,6 @@ class GoldenEvaluationServiceTests {
         assertEquals(0.9, report.faithfulness());
         assertEquals(1.0, report.answerCorrectness());
         assertEquals(0.5, report.citationPrecision());
-        assertEquals(0.01, report.costPerRequest());*/
+        assertEquals(0.01, report.costPerRequest());
     }
 }
