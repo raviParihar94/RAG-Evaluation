@@ -45,13 +45,23 @@ class McpServerConfiguration {
     @Bean
     UserDetailsService userDetailsService(
             PasswordEncoder passwordEncoder,
-            @Value("${app.auth.admin-password:admin123}") String adminPassword,
-            @Value("${app.auth.evaluator-password:evaluator123}") String evaluatorPassword,
-            @Value("${app.auth.user-password:user123}") String userPassword) {
+            @Value("${app.auth.admin-password:}") String adminPassword,
+            @Value("${app.auth.evaluator-password:}") String evaluatorPassword,
+            @Value("${app.auth.user-password:}") String userPassword) {
+        requirePassword("APP_AUTH_ADMIN_PASSWORD", adminPassword);
+        requirePassword("APP_AUTH_EVALUATOR_PASSWORD", evaluatorPassword);
+        requirePassword("APP_AUTH_USER_PASSWORD", userPassword);
         return new InMemoryUserDetailsManager(
                 User.withUsername("admin").password(passwordEncoder.encode(adminPassword)).roles("ADMIN").build(),
                 User.withUsername("evaluator").password(passwordEncoder.encode(evaluatorPassword)).roles("EVALUATOR").build(),
                 User.withUsername("user").password(passwordEncoder.encode(userPassword)).roles("USER").build());
+    }
+
+    private static void requirePassword(String variable, String password) {
+        if (password.isBlank()) {
+            throw new IllegalStateException("Set " + variable
+                    + ", or use the \"local\" profile for development passwords");
+        }
     }
 
     @Bean

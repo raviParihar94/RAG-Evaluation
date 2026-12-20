@@ -65,6 +65,16 @@ class AuthenticationManagerTests {
     }
 
     @Test
+    void refusesToStartWithoutPasswords() {
+        McpServerConfiguration configuration = new McpServerConfiguration();
+
+        String message = assertThrows(IllegalStateException.class, () -> configuration.userDetailsService(
+                configuration.passwordEncoder(), "a-pass", "", "u-pass")).getMessage();
+
+        assertTrue(message.contains("APP_AUTH_EVALUATOR_PASSWORD"));
+    }
+
+    @Test
     void usesADifferentRandomSecretWhenNoneIsConfigured() {
         McpServerConfiguration configuration = new McpServerConfiguration();
 
