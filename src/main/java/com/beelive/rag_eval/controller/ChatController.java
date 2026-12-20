@@ -70,10 +70,11 @@ public class ChatController {
         List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history = withoutSourceIds(request.history());
         if (sessionId != null) {
             history = chatSessionService.historyDtos(sessionId, authentication.getName());
+            // Saved before the model call so the question survives a failed answer.
+            chatSessionService.append(sessionId, authentication.getName(), "user", request.message().trim(), List.of());
         }
         LLMTestCase answer = ragService.answer(request.message().trim(), history);
         if (sessionId != null) {
-            chatSessionService.append(sessionId, authentication.getName(), "user", request.message().trim(), List.of());
             chatSessionService.append(sessionId, authentication.getName(), "assistant", answer.actualOutput(), answer.retrievalContextDocumentIds());
         }
         boolean insufficientEvidence = Refusals.isRefusal(answer.actualOutput());
