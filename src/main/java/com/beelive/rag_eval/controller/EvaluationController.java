@@ -46,10 +46,10 @@ public class EvaluationController {
 
     @PostMapping("/seed-and-run")
     public ResponseEntity<EvaluationReport> seedAndRun(@RequestBody SeedAndRunRequest request) {
-        this.ragService.addContexts(request.contexts());
-        LLMTestCase testCase = this.ragService.executePipeline(
+        LLMTestCase testCase = this.ragService.answerFromContexts(
                 request.query(),
-                request.expectedOutput());
+                request.expectedOutput(),
+                request.contexts());
         EvaluationReport report = this.evaluationService.evaluateTestCase(
                 testCase,
                 request.resolvedThreshold());

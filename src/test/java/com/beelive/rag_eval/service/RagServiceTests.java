@@ -18,30 +18,20 @@ import static org.mockito.Mockito.when;
 class RagServiceTests {
 
     @Test
-    void addsEachContextToVectorStore() {
-        ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
-        ChatClient chatClient = mock(ChatClient.class);
+    void answersFromSuppliedContextsWithoutTouchingTheKnowledgeBase() {
         VectorStore vectorStore = mock(VectorStore.class);
-        HybridRetrievalService hybridRetrievalService = mock(HybridRetrievalService.class);
-        ModelRerankerService modelRerankerService = mock(ModelRerankerService.class);
-        GroundednessVerifier groundednessVerifier = mock(GroundednessVerifier.class);
-        when(chatClientBuilder.build()).thenReturn(chatClient);
+        HybridRetrievalService retrieval = mock(HybridRetrievalService.class);
+        ModelRerankerService reranker = mock(ModelRerankerService.class);
+        RagService service = new RagService(mock(ChatClient.Builder.class), vectorStore, retrieval,
+                reranker, mock(GroundednessVerifier.class), 8, 3, 0.0, false);
 
-        RagService service = new RagService(chatClientBuilder, vectorStore, hybridRetrievalService, 
-                modelRerankerService, groundednessVerifier, 8, 3, 0.0, false);
-        service.addContexts(List.of("first context", "second context", "first context"));
+        service.answerFromContexts("question", "expected", List.of("first", "second", "first"));
 
-        var documentsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(vectorStore).add(documentsCaptor.capture());
-        var idsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(vectorStore).delete(idsCaptor.capture());
-
-        @SuppressWarnings("unchecked")
-        List<Document> documents = (List<Document>) documentsCaptor.getValue();
-        assertEquals(2, documents.size());
-        assertEquals("first context", documents.get(0).getText());
-        assertEquals("second context", documents.get(1).getText());
-        assertEquals(2, ((List<?>) idsCaptor.getValue()).size());
+        var candidates = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(reranker).rerank(org.mockito.ArgumentMatchers.eq("question"), candidates.capture(),
+                org.mockito.ArgumentMatchers.eq(3));
+        assertEquals(2, candidates.getValue().size());
+        org.mockito.Mockito.verifyNoInteractions(vectorStore, retrieval);
     }
 
     @Test

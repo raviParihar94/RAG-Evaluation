@@ -40,7 +40,7 @@ class EvaluationControllerTests {
                 testCase,
                 List.of(new MetricResult("Faithfulness", 1.0, "Supported", true)),
                 true);
-        when(ragService.executePipeline("What is RAG?", "RAG retrieves context."))
+        when(ragService.answerFromContexts("What is RAG?", "RAG retrieves context.", List.of("RAG retrieves context.")))
                 .thenReturn(testCase);
         when(evaluationService.evaluateTestCase(testCase, 0.8)).thenReturn(report);
 
@@ -65,7 +65,6 @@ class EvaluationControllerTests {
                 .andExpect(jsonPath("$.overallPassed").value(true))
                 .andExpect(jsonPath("$.testCase.input").value("What is RAG?"));
 
-        verify(ragService).addContexts(List.of("RAG retrieves context."));
         verify(evaluationService).evaluateTestCase(testCase, 0.8);
     }
 }
