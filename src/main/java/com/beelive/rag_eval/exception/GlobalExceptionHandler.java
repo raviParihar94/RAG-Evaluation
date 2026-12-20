@@ -16,6 +16,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -26,14 +27,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex, HttpServletRequest request) {
         HttpStatusCode status = resolveStatus(ex);
+        String message = resolveMessage(ex);
         if (status.is5xxServerError()) {
-            log.error("Error handling {} {}", request.getMethod(), request.getRequestURI(), ex);
+            // The exception text can contain SQL or other internals, so the client gets only a reference to the log.
+            String reference = UUID.randomUUID().toString();
+            log.error("Error {} handling {} {}", reference, request.getMethod(), request.getRequestURI(), ex);
+            message = "Something went wrong. Reference: " + reference;
         } else {
             log.warn("Rejected {} {} with {}", request.getMethod(), request.getRequestURI(), status.value(), ex);
         }
 
         ErrorResponse body = new ErrorResponse(
-                Instant.now(), status.value(), resolveMessage(ex), request.getRequestURI()
+                Instant.now(), status.value(), message, request.getRequestURI()
         );
         return ResponseEntity.status(status).body(body);
     }
