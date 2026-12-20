@@ -2,10 +2,13 @@ package com.beelive.rag_eval.controller;
 
 import com.beelive.rag_eval.model.LoginRequest;
 import com.beelive.rag_eval.model.LoginResponse;
+import com.beelive.rag_eval.service.LoginAttemptService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -29,16 +32,30 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtEncoder jwtEncoder;
+    private final LoginAttemptService loginAttempts;
 
-    public AuthController(AuthenticationManager authenticationManager, JwtEncoder jwtEncoder) {
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            JwtEncoder jwtEncoder,
+            LoginAttemptService loginAttempts) {
+        this.loginAttempts = loginAttempts;
         this.authenticationManager = authenticationManager;
         this.jwtEncoder = jwtEncoder;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request, HttpServletRequest http) {
+        String address = http.getRemoteAddr();
+        loginAttempts.requireAllowed(request.username(), address);
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+        } catch (AuthenticationException exception) {
+            loginAttempts.recordFailure(request.username(), address);
+            throw exception;
+        }
+        loginAttempts.recordSuccess(request.username(), address);
         List<String> roles = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 // Spring Security also adds internal authorities such as FACTOR_PASSWORD.

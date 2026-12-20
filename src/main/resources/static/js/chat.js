@@ -161,6 +161,7 @@ authForm.addEventListener('submit', async event => {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({username: usernameInput.value, password: passwordInput.value})
         });
+        if (response.status === 429) throw new Error('Too many failed attempts. Please try again later.');
         if (!response.ok) throw new Error('Invalid username or password.');
         const data = await response.json();
         accessToken = data.accessToken;
