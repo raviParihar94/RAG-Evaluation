@@ -3,6 +3,7 @@ package com.beelive.rag_eval.service;
 import com.beelive.rag_eval.TestDatabase;
 import com.beelive.rag_eval.model.AccessScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -21,10 +22,15 @@ class KeywordSearchLanguageTests {
 
     private final JdbcTemplate jdbc = TestDatabase.freshSchema("it_search_language");
 
-    @Test
-    void matchesWordFormsOfTheConfiguredLanguage() {
+    /** Every test needs its own table, or queries reach the one the application creates in the public schema. */
+    @BeforeEach
+    void createVectorTable() {
         jdbc.execute("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public");
         jdbc.execute("CREATE TABLE vector_store (id uuid PRIMARY KEY, content text, metadata json, embedding vector(2))");
+    }
+
+    @Test
+    void matchesWordFormsOfTheConfiguredLanguage() {
         // "employees" in the document, "employee" in the question
         jdbc.update("INSERT INTO vector_store VALUES (gen_random_uuid(), ?, '{}')", "कर्मचारियों को बीस दिन मिलते हैं");
 
