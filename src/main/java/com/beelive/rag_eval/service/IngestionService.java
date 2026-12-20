@@ -118,11 +118,7 @@ public class IngestionService {
                         }
                     })
                     .collect(Collectors.toList());
-            try {
-                vectorStore.delete(safePreviousUuids);
-            } catch (Exception e) {
-                // Ignore vector store deletion failure if legacy IDs cannot be matched
-            }
+            vectorStore.delete(safePreviousUuids);
             jdbcTemplate.update("DELETE FROM rag_ingested_chunks WHERE tenant = ? AND document_id = ?",
                     metadata.tenant(), metadata.documentId());
         }
