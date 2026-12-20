@@ -2,8 +2,10 @@ package com.beelive.rag_eval.evaluator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.beelive.rag_eval.config.JudgeModelConfiguration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
@@ -24,7 +26,7 @@ public class GroundednessVerifier {
     @Value("classpath:prompts/hallucination-detection-prompt.st")
     private Resource hallucinationPromptResource;
 
-    public GroundednessVerifier(ChatClient.Builder chatClientBuilder) {
+    public GroundednessVerifier(@Qualifier(JudgeModelConfiguration.JUDGE) ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
     }
 
