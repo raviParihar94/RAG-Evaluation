@@ -42,7 +42,6 @@ class GoldenEvaluationServiceTests {
         assertEquals(1.0, report.meanReciprocalRank());
         assertEquals(0.9, report.faithfulness());
         assertEquals(1.0, report.answerCorrectness());
-        assertEquals(0.5, report.citationPrecision());
         assertEquals(0.01, report.costPerRequest());
     }
 

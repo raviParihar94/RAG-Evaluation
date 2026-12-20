@@ -8,7 +8,6 @@ public record GoldenCaseResult(
         double ndcgAtK,
         double faithfulness,
         double answerCorrectness,
-        double citationPrecision,
         double refusalAccuracy,
         long latencyMilliseconds,
         double costPerRequest

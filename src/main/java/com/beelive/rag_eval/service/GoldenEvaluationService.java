@@ -55,13 +55,10 @@ public class GoldenEvaluationService {
         double ndcg = ndcg(expected, retrieved);
         double faithfulness = metricScore(evaluation, "Faithfulness");
         double answerCorrectness = answerCorrect(goldenCase, testCase.actualOutput());
-        double citationPrecision = retrievedSet.isEmpty()
-                ? 0.0
-                : (double) retrievedSet.stream().filter(expected::contains).count() / retrievedSet.size();
         double refusalAccuracy = refusalAccuracy(goldenCase, testCase.actualOutput(), retrieved.isEmpty());
         return new GoldenCaseResult(
                 goldenCase.input(), recall, precision, reciprocalRank, ndcg, faithfulness,
-                answerCorrectness, citationPrecision, refusalAccuracy, latency, costPerRequest);
+                answerCorrectness, refusalAccuracy, latency, costPerRequest);
     }
 
     /** Uses document IDs, which survive re-indexing. A chunk ID is used only when a golden case names it. */
@@ -78,7 +75,7 @@ public class GoldenEvaluationService {
 
     private GoldenEvaluationReport aggregate(List<GoldenCaseResult> results) {
         if (results.isEmpty()) {
-            return new GoldenEvaluationReport(List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            return new GoldenEvaluationReport(List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         return new GoldenEvaluationReport(
                 results,
@@ -88,7 +85,6 @@ public class GoldenEvaluationService {
                 average(results, GoldenCaseResult::ndcgAtK),
                 average(results, GoldenCaseResult::faithfulness),
                 average(results, GoldenCaseResult::answerCorrectness),
-                average(results, GoldenCaseResult::citationPrecision),
                 average(results, GoldenCaseResult::refusalAccuracy),
                 percentile(results, 0.50),
                 percentile(results, 0.95),
