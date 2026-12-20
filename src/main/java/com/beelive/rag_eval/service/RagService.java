@@ -100,10 +100,13 @@ public class RagService {
         documents = this.modelRerankerService.rerank(userQuery, documents, this.rerankTopK);
         List<String> contexts = documents.stream().map(Document::getText).toList();
         List<String> documentIds = documents.stream().map(Document::getId).toList();
+        List<String> sourceIds = documents.stream()
+                .map(document -> String.valueOf(document.getMetadata().getOrDefault("documentId", document.getId())))
+                .toList();
 
         if (documents.isEmpty()) {
             String refusal = "I do not have enough relevant source information to answer this question.";
-            return new LLMTestCase(userQuery, refusal, expectedOutput, contexts, documentIds);
+            return new LLMTestCase(userQuery, refusal, expectedOutput, contexts, documentIds, sourceIds);
         }
 
         String systemPrompt = buildStrictSystemPrompt(contexts);
@@ -125,11 +128,11 @@ public class RagService {
                 String hallucinationRefusal = "I do not have enough reliable information in my sources to answer this question. " +
                         "The following claims could not be verified: " + String.join(", ", 
                         verification.hallucinations().stream().limit(3).toList());
-                return new LLMTestCase(userQuery, hallucinationRefusal, expectedOutput, contexts, documentIds);
+                return new LLMTestCase(userQuery, hallucinationRefusal, expectedOutput, contexts, documentIds, sourceIds);
             }
         }
 
-        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts, documentIds);
+        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts, documentIds, sourceIds);
     }
 
     /**
