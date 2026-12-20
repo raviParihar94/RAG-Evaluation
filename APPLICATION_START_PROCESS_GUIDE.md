@@ -99,6 +99,12 @@ docker run --rm --name rag-evaluation-app --network rag-evaluation-demo-app_defa
   rag-evaluation-demo:latest
 ```
 
+To debug locally, add these options before the image name. Never enable them on a shared or public host:
+
+```powershell
+--publish 127.0.0.1:5005:5005 --env JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+```
+
 This assumes Ollama runs on the host. Start it and pull models as shown in Scenario 1 before starting the application container.
 
 Stop the application container with `Ctrl+C`, then stop Docker Compose services:
