@@ -157,7 +157,7 @@ A chat request can include a session ID:
 {"message":"What experience is listed?","sessionId":"session-uuid"}
 ```
 
-Each user and assistant turn is stored in PostgreSQL. Follow-up retrieval is restricted to previously cited source chunks when available, preventing context from another resume or document from leaking into the conversation.
+Each user and assistant turn is stored in PostgreSQL. Every question searches the knowledge base. The chunks cited by the latest answer are also considered, so short follow-up questions keep their context.
 
 ### Ingestion
 
