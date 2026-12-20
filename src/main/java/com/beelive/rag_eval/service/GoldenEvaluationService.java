@@ -102,7 +102,7 @@ public class GoldenEvaluationService {
     }
 
     private double refusalAccuracy(GoldenTestCase goldenCase, String actual, boolean noContext) {
-        boolean refused = noContext || normalize(actual).contains("do not have enough relevant source information");
+        boolean refused = noContext || Refusals.isRefusal(actual);
         return goldenCase.unanswerable() == refused ? 1.0 : 0.0;
     }
 
