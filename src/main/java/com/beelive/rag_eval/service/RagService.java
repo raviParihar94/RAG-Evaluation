@@ -69,41 +69,56 @@ public class RagService {
 
     public LLMTestCase answer(String userQuery, List<ChatMessageDto> history) {
         String retrievalQuery = buildRetrievalQuery(userQuery, history);
-        Set<String> sourceDocumentIds = history == null ? Set.of() : history.stream()
-            .filter(message -> message != null && message.sourceDocumentIds() != null)
-            .flatMap(message -> message.sourceDocumentIds().stream())
-            .collect(java.util.stream.Collectors.toCollection(HashSet::new));
-        return executePipeline(retrievalQuery, null, List.of(), sourceDocumentIds);
+        return executePipeline(userQuery, retrievalQuery, null, lastCitedSourceIds(history));
     }
 
     public LLMTestCase executePipeline(
             String userQuery,
             String expectedOutput,
             List<String> expectedSourceDocumentIds) {
-        return executePipeline(userQuery, expectedOutput, expectedSourceDocumentIds, Set.of());
+        return executePipeline(userQuery, userQuery, expectedOutput, Set.of());
+    }
+
+    private Set<String> lastCitedSourceIds(List<ChatMessageDto> history) {
+        if (history == null) {
+            return Set.of();
+        }
+        for (int index = history.size() - 1; index >= 0; index--) {
+            ChatMessageDto message = history.get(index);
+            if (message != null && message.sourceDocumentIds() != null && !message.sourceDocumentIds().isEmpty()) {
+                return new HashSet<>(message.sourceDocumentIds());
+            }
+        }
+        return Set.of();
     }
 
     private LLMTestCase executePipeline(
+            String searchQuery,
             String userQuery,
             String expectedOutput,
-            List<String> expectedSourceDocumentIds,
-            Set<String> allowedSourceDocumentIds) {
+            Set<String> previouslyCitedIds) {
         log.info("Executing RAG retrieval and response generation for query: {}", userQuery);
 
-        List<Document> documents = allowedSourceDocumentIds.isEmpty()
-            ? List.of()
-            : this.hybridRetrievalService.retrieveByIds(allowedSourceDocumentIds);
-        // Re-indexing a document replaces its chunk IDs, so earlier citations may no longer exist.
-        if (documents.isEmpty()) {
-            documents = this.hybridRetrievalService.retrieve(userQuery, this.retrievalTopK, minSimilarity);
+        // Search for every question so the user can change topic. The last cited chunks stay candidates
+        // because a follow-up such as "is that per year?" cannot be found by searching its own words.
+        Map<String, Document> candidates = new LinkedHashMap<>();
+        this.hybridRetrievalService.retrieve(searchQuery, this.retrievalTopK, minSimilarity)
+                .forEach(document -> candidates.put(document.getId(), document));
+        if (!previouslyCitedIds.isEmpty()) {
+            this.hybridRetrievalService.retrieveByIds(previouslyCitedIds)
+                    .forEach(document -> candidates.putIfAbsent(document.getId(), document));
         }
+        List<Document> documents = List.copyOf(candidates.values());
         documents = this.modelRerankerService.rerank(userQuery, documents, this.rerankTopK);
         List<String> contexts = documents.stream().map(Document::getText).toList();
         List<String> documentIds = documents.stream().map(Document::getId).toList();
+        List<String> sourceIds = documents.stream()
+                .map(document -> String.valueOf(document.getMetadata().getOrDefault("documentId", document.getId())))
+                .toList();
 
         if (documents.isEmpty()) {
             String refusal = "I do not have enough relevant source information to answer this question.";
-            return new LLMTestCase(userQuery, refusal, expectedOutput, contexts, documentIds);
+            return new LLMTestCase(userQuery, refusal, expectedOutput, contexts, documentIds, sourceIds);
         }
 
         String systemPrompt = buildStrictSystemPrompt(contexts);
@@ -125,11 +140,11 @@ public class RagService {
                 String hallucinationRefusal = "I do not have enough reliable information in my sources to answer this question. " +
                         "The following claims could not be verified: " + String.join(", ", 
                         verification.hallucinations().stream().limit(3).toList());
-                return new LLMTestCase(userQuery, hallucinationRefusal, expectedOutput, contexts, documentIds);
+                return new LLMTestCase(userQuery, hallucinationRefusal, expectedOutput, contexts, documentIds, sourceIds);
             }
         }
 
-        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts, documentIds);
+        return new LLMTestCase(userQuery, actualOutput, expectedOutput, contexts, documentIds, sourceIds);
     }
 
     /**

@@ -44,11 +44,12 @@ public class GoldenEvaluationService {
             LLMTestCase testCase,
             EvaluationReport evaluation,
             long latency) {
-        List<String> retrieved = testCase.retrievalContextDocumentIds();
         Set<String> expected = new HashSet<>(goldenCase.expectedSourceDocumentIds());
+        List<String> retrieved = retrievedIds(testCase, expected);
+        Set<String> retrievedSet = new HashSet<>(retrieved);
         int k = retrieved.size();
         int relevantCount = (int) retrieved.stream().filter(expected::contains).count();
-        double recall = expected.isEmpty() ? 0.0 : (double) relevantCount / expected.size();
+        double recall = expected.isEmpty() ? 0.0 : (double) retrievedSet.stream().filter(expected::contains).count() / expected.size();
         double precision = k == 0 ? 0.0 : (double) relevantCount / k;
         double reciprocalRank = reciprocalRank(expected, retrieved);
         double ndcg = ndcg(expected, retrieved);
@@ -58,6 +59,18 @@ public class GoldenEvaluationService {
         return new GoldenCaseResult(
                 goldenCase.input(), recall, precision, reciprocalRank, ndcg, faithfulness,
                 answerCorrectness, refusalAccuracy, latency, costPerRequest);
+    }
+
+    /** Uses document IDs, which survive re-indexing. A chunk ID is used only when a golden case names it. */
+    private static List<String> retrievedIds(LLMTestCase testCase, Set<String> expected) {
+        List<String> chunkIds = testCase.retrievalContextDocumentIds();
+        List<String> documentIds = testCase.sourceDocumentIds();
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < chunkIds.size(); index++) {
+            String chunkId = chunkIds.get(index);
+            ids.add(expected.contains(chunkId) || index >= documentIds.size() ? chunkId : documentIds.get(index));
+        }
+        return ids;
     }
 
     private GoldenEvaluationReport aggregate(List<GoldenCaseResult> results) {
@@ -97,7 +110,7 @@ public class GoldenEvaluationService {
     }
 
     private double refusalAccuracy(GoldenTestCase goldenCase, String actual, boolean noContext) {
-        boolean refused = noContext || normalize(actual).contains("do not have enough relevant source information");
+        boolean refused = noContext || Refusals.isRefusal(actual);
         return goldenCase.unanswerable() == refused ? 1.0 : 0.0;
     }
 
@@ -115,8 +128,10 @@ public class GoldenEvaluationService {
 
     private double ndcg(Set<String> expected, List<String> retrieved) {
         double dcg = 0.0;
+        // Several chunks can come from one document, which counts once.
+        Set<String> counted = new HashSet<>();
         for (int index = 0; index < retrieved.size(); index++) {
-            if (expected.contains(retrieved.get(index))) {
+            if (expected.contains(retrieved.get(index)) && counted.add(retrieved.get(index))) {
                 dcg += 1.0 / (Math.log(index + 2) / Math.log(2));
             }
         }
