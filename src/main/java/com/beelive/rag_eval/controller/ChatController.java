@@ -52,13 +52,23 @@ public class ChatController {
         return chatSessionService.messages(sessionId, authentication.getName());
     }
 
+    /** Source IDs select stored chunks directly, so only server-side history may supply them. */
+    private static List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> withoutSourceIds(
+            List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history) {
+        return history == null ? null : history.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(message -> new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto(
+                        message.sender(), message.text(), List.of()))
+                .toList();
+    }
+
     @PostMapping
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request, Authentication authentication) {
         if (request == null || request.message() == null || request.message().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
         UUID sessionId = request.sessionId();
-        List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history = request.history();
+        List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history = withoutSourceIds(request.history());
         if (sessionId != null) {
             history = chatSessionService.historyDtos(sessionId, authentication.getName());
         }
