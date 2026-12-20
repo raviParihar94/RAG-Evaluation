@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @EnabledIfEnvironmentVariable(named = "DB_URL", matches = ".+")
 class MigrationTests {
 
-    private static final List<String> TABLES = List.of("chat_messages", "chat_sessions", "ingestion_jobs",
+    private static final List<String> TABLES = List.of("app_users", "chat_messages", "chat_sessions", "ingestion_jobs",
             "rag_ingested_chunks", "rag_ingested_documents", "revoked_tokens");
 
     @Test

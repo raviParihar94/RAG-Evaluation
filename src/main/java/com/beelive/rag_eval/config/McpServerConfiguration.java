@@ -4,7 +4,9 @@ package com.beelive.rag_eval.config;
 import java.security.SecureRandom;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import com.beelive.rag_eval.controller.AuthController;
 import com.beelive.rag_eval.service.TokenRevocationService;
+import com.beelive.rag_eval.service.UserAccountService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -13,9 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -50,28 +50,6 @@ class McpServerConfiguration {
     }
 
     @Bean
-    UserDetailsService userDetailsService(
-            PasswordEncoder passwordEncoder,
-            @Value("${app.auth.admin-password:}") String adminPassword,
-            @Value("${app.auth.evaluator-password:}") String evaluatorPassword,
-            @Value("${app.auth.user-password:}") String userPassword) {
-        requirePassword("APP_AUTH_ADMIN_PASSWORD", adminPassword);
-        requirePassword("APP_AUTH_EVALUATOR_PASSWORD", evaluatorPassword);
-        requirePassword("APP_AUTH_USER_PASSWORD", userPassword);
-        return new InMemoryUserDetailsManager(
-                User.withUsername("admin").password(passwordEncoder.encode(adminPassword)).roles("ADMIN").build(),
-                User.withUsername("evaluator").password(passwordEncoder.encode(evaluatorPassword)).roles("EVALUATOR").build(),
-                User.withUsername("user").password(passwordEncoder.encode(userPassword)).roles("USER").build());
-    }
-
-    private static void requirePassword(String variable, String password) {
-        if (password.isBlank()) {
-            throw new IllegalStateException("Set " + variable
-                    + ", or use the \"local\" profile for development passwords");
-        }
-    }
-
-    @Bean
     AuthenticationManager authenticationManager(UserDetailsService users, PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(passwordEncoder);
@@ -99,13 +77,19 @@ class McpServerConfiguration {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey secretKey, TokenRevocationService revocations) {
+    JwtDecoder jwtDecoder(SecretKey secretKey, TokenRevocationService revocations, UserAccountService users) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
         // Tokens without an ID cannot be revoked, so they are rejected.
         OAuth2TokenValidator<Jwt> notRevoked = token -> token.getId() == null || revocations.isRevoked(token.getId())
                 ? OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "The token was revoked", null))
                 : OAuth2TokenValidatorResult.success();
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), notRevoked));
+        OAuth2TokenValidator<Jwt> accountUnchanged = token ->
+                token.getClaim(AuthController.TOKEN_VERSION) instanceof Number version
+                        && users.isTokenCurrent(token.getSubject(), version.intValue())
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "The account has changed", null));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(), notRevoked, accountUnchanged));
         return decoder;
     }
 
@@ -128,6 +112,8 @@ class McpServerConfiguration {
                 .requestMatchers("/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/documents/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/users/me/**").authenticated()
+                .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/evaluations/**", "/api/eval/**", "/api/v1/ai-evaluations/**").hasAnyRole("ADMIN", "EVALUATOR")
                 .requestMatchers("/api/v1/chat/**").hasAnyRole("USER", "ADMIN", "EVALUATOR")
                 .anyRequest().authenticated())
