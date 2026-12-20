@@ -62,4 +62,22 @@ class IngestionServiceTests {
         assertThrows(java.util.NoSuchElementException.class, () -> service.deleteDocument("tenant", "missing"));
         org.mockito.Mockito.verifyNoInteractions(vectorStore);
     }
+
+    @Test
+    void stopsReindexingWhenOldVectorsCannotBeDeleted() {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        VectorStore vectorStore = mock(VectorStore.class);
+        org.mockito.Mockito.when(jdbcTemplate.queryForList(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(String.class), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(List.of(java.util.UUID.randomUUID().toString()));
+        org.mockito.Mockito.doThrow(new IllegalStateException("delete failed"))
+                .when(vectorStore).delete(org.mockito.ArgumentMatchers.anyList());
+        IngestionService service = new IngestionService(jdbcTemplate, vectorStore, new SemanticChunkerService(200));
+
+        assertThrows(IllegalStateException.class, () -> service.ingest("new text", new IngestionMetadata(
+                "tenant", "document", "2", List.of(), null, Instant.now())));
+
+        org.mockito.Mockito.verify(vectorStore, org.mockito.Mockito.never())
+                .add(org.mockito.ArgumentMatchers.anyList());
+    }
 }

@@ -118,7 +118,8 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 
 ## Authorization Rules
 
-- Public: web pages, static assets, health check, and login
+- Public: web pages, static assets, health checks (`/actuator/health/readiness`, `/actuator/health/liveness`), and login
+- `ADMIN`: metrics (`/actuator/metrics`)
 - `USER`, `EVALUATOR`, `ADMIN`: chat and chat session history
 - `EVALUATOR`, `ADMIN`: evaluation endpoints
 - `ADMIN`: document ingestion
@@ -157,7 +158,7 @@ A chat request can include a session ID:
 {"message":"What experience is listed?","sessionId":"session-uuid"}
 ```
 
-Each user and assistant turn is stored in PostgreSQL. Follow-up retrieval is restricted to previously cited source chunks when available, preventing context from another resume or document from leaking into the conversation.
+Each user and assistant turn is stored in PostgreSQL. Every question searches the knowledge base. The chunks cited by the latest answer are also considered, so short follow-up questions keep their context.
 
 ### Ingestion
 
@@ -165,10 +166,14 @@ Admin access is required.
 
 ```text
 POST /api/v1/documents/file
+POST /api/v1/documents/jobs
+GET  /api/v1/documents/jobs/{jobId}
 POST /api/v1/documents/text
 POST /api/v1/documents/database
 DELETE /api/v1/documents?tenant={tenant}&documentId={documentId}
 ```
+
+`/jobs` takes the same fields as `/file`, returns a job ID at once and indexes in the background. The upload page uses it.
 
 Text ingestion example:
 
@@ -211,7 +216,11 @@ DB_USERNAME
 DB_PASSWORD
 OLLAMA_BASE_URL
 OLLAMA_CHAT_MODEL
+OLLAMA_JUDGE_MODEL
 OLLAMA_EMBEDDING_MODEL
+AI_CONNECT_TIMEOUT
+AI_READ_TIMEOUT
+AI_MAX_ATTEMPTS
 RAG_MAX_CHUNK_CHARACTERS
 RAG_RETRIEVAL_TOP_K
 RAG_RERANK_TOP_K
