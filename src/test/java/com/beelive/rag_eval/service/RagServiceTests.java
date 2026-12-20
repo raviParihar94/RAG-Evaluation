@@ -98,4 +98,23 @@ class RagServiceTests {
         org.junit.jupiter.api.Assertions.assertTrue(output.getAll().contains("Executing RAG"));
         org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("private salary"));
     }
+
+    @Test
+    void searchesWithTheNewQuestionAndKeepsOnlyTheLatestCitations() {
+        HybridRetrievalService retrieval = mock(HybridRetrievalService.class);
+        ModelRerankerService reranker = mock(ModelRerankerService.class);
+        Document office = new Document("office-id", "The office is in Pune.", java.util.Map.of());
+        Document leave = new Document("leave-id", "20 days of leave.", java.util.Map.of());
+        when(retrieval.retrieve("Where is the office?", 8, 0.0)).thenReturn(List.of(office, leave));
+        when(retrieval.retrieveByIds(java.util.Set.of("leave-id"))).thenReturn(List.of(leave));
+        RagService service = new RagService(mock(ChatClient.Builder.class), mock(VectorStore.class), retrieval,
+                reranker, mock(GroundednessVerifier.class), 8, 3, 0.0, false);
+
+        service.answer("Where is the office?", List.of(
+                new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "old", List.of("old-id")),
+                new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "20 days", List.of("leave-id"))));
+
+        verify(reranker).rerank(org.mockito.ArgumentMatchers.contains("Where is the office?"),
+                org.mockito.ArgumentMatchers.eq(List.of(office, leave)), org.mockito.ArgumentMatchers.eq(3));
+    }
 }
