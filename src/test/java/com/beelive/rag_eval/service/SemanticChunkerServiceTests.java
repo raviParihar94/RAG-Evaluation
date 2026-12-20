@@ -50,4 +50,24 @@ class SemanticChunkerServiceTests {
 
         assertEquals(List.of(200, 200, 50), chunks.stream().map(String::length).toList());
     }
+
+    @Test
+    void repeatsTheEndOfThePreviousChunkWithinASection() {
+        SemanticChunkerService chunker = new SemanticChunkerService(200);
+        org.springframework.test.util.ReflectionTestUtils.setField(chunker, "overlapCharacters", 40);
+        StringBuilder text = new StringBuilder("# Guide\n");
+        for (int word = 0; word < 120; word++) {
+            text.append("word").append(word).append(' ');
+        }
+
+        List<String> chunks = chunker.chunk(text + "\n# Other\nShort section.");
+
+        org.junit.jupiter.api.Assertions.assertTrue(chunks.stream().allMatch(chunk -> chunk.length() <= 200));
+        for (int index = 1; index < chunks.size() - 1; index++) {
+            String overlap = chunks.get(index).lines().findFirst().orElseThrow();
+            org.junit.jupiter.api.Assertions.assertTrue(overlap.startsWith("word") && chunks.get(index - 1).endsWith(overlap),
+                    "chunk " + index + ": " + overlap);
+        }
+        assertEquals("# Other\nShort section.", chunks.get(chunks.size() - 1));
+    }
 }
