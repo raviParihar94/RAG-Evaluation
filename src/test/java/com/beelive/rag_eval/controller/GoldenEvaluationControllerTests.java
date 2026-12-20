@@ -22,7 +22,7 @@ class GoldenEvaluationControllerTests {
     void acceptsGoldenCasesAndReturnsReport() throws Exception {
         GoldenEvaluationService service = mock(GoldenEvaluationService.class);
         when(service.evaluate(anyList(), anyDouble()))
-                .thenReturn(new GoldenEvaluationReport(List.of(), 1.0, 1.0, 1.0, 1.0,
+                .thenReturn(new GoldenEvaluationReport(List.of(), 1.0, 1.0, 1.0,
                         1.0, 1.0, 1.0, 1.0, 10, 20, 0.01));
         MockMvc mockMvc = standaloneSetup(new GoldenEvaluationController(service)).build();
 

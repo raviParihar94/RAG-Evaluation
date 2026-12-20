@@ -57,7 +57,7 @@ Questions can be evaluated against expected source document IDs, expected answer
 POST /api/v1/evaluations/golden
 ```
 
-The report includes Recall@k, Precision@k, MRR, nDCG, faithfulness, answer correctness, citation precision, refusal accuracy, p50/p95 latency, and configured cost per request. Set `RAG_EVALUATION_COST_PER_REQUEST` to record an estimated request cost.
+The report includes Recall@k, Precision@k, MRR, nDCG, faithfulness, answer correctness, refusal accuracy, p50/p95 latency, and configured cost per request. Set `RAG_EVALUATION_COST_PER_REQUEST` to record an estimated request cost.
 
 ## AI Model Evaluation
 

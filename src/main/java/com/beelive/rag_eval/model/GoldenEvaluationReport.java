@@ -10,7 +10,6 @@ public record GoldenEvaluationReport(
         double ndcgAtK,
         double faithfulness,
         double answerCorrectness,
-        double citationPrecision,
         double refusalAccuracy,
         long p50LatencyMilliseconds,
         long p95LatencyMilliseconds,
