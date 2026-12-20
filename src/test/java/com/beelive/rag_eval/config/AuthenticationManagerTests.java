@@ -42,9 +42,11 @@ class AuthenticationManagerTests {
     void loginReturnsOnlyApplicationRoles() {
         McpServerConfiguration configuration = new McpServerConfiguration();
         var secret = configuration.jwtSecret("test-secret-that-is-at-least-32-bytes-long");
-        AuthController controller = new AuthController(manager, configuration.jwtEncoder(secret));
+        AuthController controller = new AuthController(manager, configuration.jwtEncoder(secret),
+                new com.beelive.rag_eval.service.LoginAttemptService());
 
-        var login = controller.login(new LoginRequest("admin", "a-pass")).getBody();
+        var login = controller.login(new LoginRequest("admin", "a-pass"),
+                new org.springframework.mock.web.MockHttpServletRequest()).getBody();
 
         assertEquals(List.of("ADMIN"), login.roles());
         assertEquals(List.of("ADMIN"), configuration.jwtDecoder(secret)
