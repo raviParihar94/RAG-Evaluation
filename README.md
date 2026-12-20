@@ -165,9 +165,13 @@ Admin access is required.
 
 ```text
 POST /api/v1/documents/file
+POST /api/v1/documents/jobs
+GET  /api/v1/documents/jobs/{jobId}
 POST /api/v1/documents/text
 POST /api/v1/documents/database
 ```
+
+`/jobs` takes the same fields as `/file`, returns a job ID at once and indexes in the background. The upload page uses it.
 
 Text ingestion example:
 
