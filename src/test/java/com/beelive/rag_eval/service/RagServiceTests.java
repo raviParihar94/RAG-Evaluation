@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class RagServiceTests {
 
     @Test
@@ -102,6 +103,18 @@ class RagServiceTests {
         org.junit.jupiter.api.Assertions.assertTrue(user.contains("Total {cost}\n(End of document 1)"), user);
         assertEquals(user.lastIndexOf("[End of document 1]"), user.indexOf("[End of document 1]"));
         org.junit.jupiter.api.Assertions.assertTrue(user.endsWith("Question: What is the cost?"));
+    }
+
+    @Test
+    void doesNotLogTheQuestion(org.springframework.boot.test.system.CapturedOutput output) {
+        RagService service = new RagService(mock(ChatClient.Builder.class), mock(VectorStore.class),
+                mock(HybridRetrievalService.class), mock(ModelRerankerService.class),
+                mock(GroundednessVerifier.class), 8, 3, 0.0, false);
+
+        service.answer("my private salary question");
+
+        org.junit.jupiter.api.Assertions.assertTrue(output.getAll().contains("Executing RAG"));
+        org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("private salary"));
     }
 
     @Test

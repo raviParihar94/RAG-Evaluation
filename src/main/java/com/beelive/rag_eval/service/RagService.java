@@ -112,7 +112,8 @@ public class RagService {
             String userQuery,
             String expectedOutput,
             Set<String> previouslyCitedIds) {
-        log.info("Executing RAG retrieval and response generation for query: {}", userQuery);
+        // Questions can contain personal data, so only their size is logged.
+        log.info("Executing RAG retrieval and response generation (question length: {})", userQuery.length());
 
         // Search for every question so the user can change topic. The last cited chunks stay candidates
         // because a follow-up such as "is that per year?" cannot be found by searching its own words.
