@@ -278,6 +278,20 @@ Hallucination rejection can be enabled with:
 rag.hallucination-detection.enabled=true
 ```
 
+### Similarity cutoff
+
+`RAG_MIN_SIMILARITY` drops vector search results below a score. It stays at `0.0` by default because a higher value helped little. We measured it with 24 short documents and 48 English questions that have an answer:
+
+| Model | Cutoff | Right document lost from the top 8 | Irrelevant results among the 8 |
+| --- | --- | --- | --- |
+| `nomic-embed-text` | 0.00 | 0 of 47 | 7.0 |
+| `nomic-embed-text` | 0.45 | 0 of 47 | 6.9 |
+| `nomic-embed-text` | 0.50 | 0 of 47 | 5.5 |
+| `nomic-embed-text` | 0.55 | 3 of 47 | 2.1 |
+| `all-minilm` | 0.45 | 22 of 47 | 0.0 |
+
+Scores of different models are not comparable, and questions in other languages can score much lower. Measure with your own documents before raising the value, and again after changing the embedding model.
+
 ## Database Changes
 
 [Flyway](https://documentation.red-gate.com/flyway) creates and upgrades the application tables at startup. To change them, add a file such as `src/main/resources/db/migration/V2__add_column.sql`. Never edit or delete a migration that has already run, and do not drop these tables by hand, because Flyway does not create them again. Spring AI manages the `vector_store` table.
