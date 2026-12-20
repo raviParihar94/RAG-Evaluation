@@ -118,7 +118,8 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 
 ## Authorization Rules
 
-- Public: web pages, static assets, health check, and login
+- Public: web pages, static assets, health checks (`/actuator/health/readiness`, `/actuator/health/liveness`), and login
+- `ADMIN`: metrics (`/actuator/metrics`)
 - `USER`, `EVALUATOR`, `ADMIN`: chat and chat session history
 - `EVALUATOR`, `ADMIN`: evaluation endpoints
 - `ADMIN`: document ingestion

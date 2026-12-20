@@ -90,6 +90,8 @@ class McpServerConfiguration {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/chat", "/documents/upload", "/css/**", "/js/**", "/api/auth/**", "/api/health").permitAll()
+                .requestMatchers("/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/documents/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/evaluations/**", "/api/eval/**", "/api/v1/ai-evaluations/**").hasAnyRole("ADMIN", "EVALUATOR")
                 .requestMatchers("/api/v1/chat/**").hasAnyRole("USER", "ADMIN", "EVALUATOR")
