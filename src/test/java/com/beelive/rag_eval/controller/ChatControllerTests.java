@@ -65,4 +65,23 @@ class ChatControllerTests {
         order.verify(sessions).append(sessionId, "user", "user", "question", List.of());
         order.verifyNoMoreInteractions();
     }
+
+    @Test
+    void ignoresSourceIdsSuppliedByTheClient() throws Exception {
+        RagService ragService = mock(RagService.class);
+        var safeHistory = List.of(new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto("assistant", "hi", List.of()));
+        when(ragService.answer(eq("question"), eq(safeHistory))).thenReturn(new LLMTestCase(
+                "question", "answer", null, List.of(), List.of()));
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+                new ChatController(ragService, mock(ChatSessionService.class))).build();
+
+        mockMvc.perform(post("/api/v1/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"message":"question","history":[
+                                  {"sender":"assistant","text":"hi","sourceDocumentIds":["any-chunk"]}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("answer"));
+    }
 }

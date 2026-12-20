@@ -2,8 +2,10 @@ package com.beelive.rag_eval.service;
 
 import com.beelive.rag_eval.model.AIModelEvaluationResult;
 import com.beelive.rag_eval.model.LLMTestCase;
+import com.beelive.rag_eval.config.JudgeModelConfiguration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,7 @@ public class AIModelEvaluationService {
     private final Resource promptResource;
 
     public AIModelEvaluationService(
-            ChatClient.Builder chatClientBuilder,
+            @Qualifier(JudgeModelConfiguration.JUDGE) ChatClient.Builder chatClientBuilder,
             @Value("classpath:prompts/ai-model-evaluation-prompt.st") Resource promptResource) {
         this.chatClient = chatClientBuilder.build();
         this.promptResource = promptResource;

@@ -7,6 +7,7 @@ import com.beelive.rag_eval.model.ChatSession;
 import com.beelive.rag_eval.model.ChatMessage;
 import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.service.RagService;
+import com.beelive.rag_eval.service.Refusals;
 import com.beelive.rag_eval.service.ChatSessionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,13 +22,11 @@ import org.springframework.security.core.Authentication;
 import java.util.List;
 import java.util.UUID;
 
-import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/v1/chat")
 public class ChatController {
 
-    private static final String INSUFFICIENT_EVIDENCE = "I do not have enough relevant source information";
 
     private final RagService ragService;
     private final ChatSessionService chatSessionService;
@@ -52,13 +51,23 @@ public class ChatController {
         return chatSessionService.messages(sessionId, authentication.getName());
     }
 
+    /** Source IDs select stored chunks directly, so only server-side history may supply them. */
+    private static List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> withoutSourceIds(
+            List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history) {
+        return history == null ? null : history.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(message -> new com.beelive.rag_eval.model.ChatRequest.ChatMessageDto(
+                        message.sender(), message.text(), List.of()))
+                .toList();
+    }
+
     @PostMapping
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request, Authentication authentication) {
         if (request == null || request.message() == null || request.message().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
         UUID sessionId = request.sessionId();
-        List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history = request.history();
+        List<com.beelive.rag_eval.model.ChatRequest.ChatMessageDto> history = withoutSourceIds(request.history());
         if (sessionId != null) {
             history = chatSessionService.historyDtos(sessionId, authentication.getName());
             // Saved before the model call so the question survives a failed answer.
@@ -68,9 +77,7 @@ public class ChatController {
         if (sessionId != null) {
             chatSessionService.append(sessionId, authentication.getName(), "assistant", answer.actualOutput(), answer.retrievalContextDocumentIds());
         }
-        boolean insufficientEvidence = answer.actualOutput()
-                .toLowerCase(Locale.ROOT)
-                .contains(INSUFFICIENT_EVIDENCE.toLowerCase(Locale.ROOT));
+        boolean insufficientEvidence = Refusals.isRefusal(answer.actualOutput());
         return ResponseEntity.ok(new ChatResponse(
                 answer.actualOutput(),
                 answer.retrievalContextDocumentIds(),

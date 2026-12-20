@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
+import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -23,14 +24,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex, HttpServletRequest request) {
         HttpStatusCode status = resolveStatus(ex);
+        String message = ex.getMessage();
         if (status.is5xxServerError()) {
-            log.error("Error handling {} {}", request.getMethod(), request.getRequestURI(), ex);
+            // The exception text can contain SQL or other internals, so the client gets only a reference to the log.
+            String reference = UUID.randomUUID().toString();
+            log.error("Error {} handling {} {}", reference, request.getMethod(), request.getRequestURI(), ex);
+            message = "Something went wrong. Reference: " + reference;
         } else {
             log.warn("Rejected {} {} with {}", request.getMethod(), request.getRequestURI(), status.value(), ex);
         }
 
         ErrorResponse body = new ErrorResponse(
-                Instant.now(), status.value(), ex.getMessage(), request.getRequestURI()
+                Instant.now(), status.value(), message, request.getRequestURI()
         );
         return ResponseEntity.status(status).body(body);
     }
