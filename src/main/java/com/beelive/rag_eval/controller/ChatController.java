@@ -7,6 +7,7 @@ import com.beelive.rag_eval.model.ChatSession;
 import com.beelive.rag_eval.model.ChatMessage;
 import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.service.RagService;
+import com.beelive.rag_eval.service.Refusals;
 import com.beelive.rag_eval.service.ChatSessionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,13 +22,11 @@ import org.springframework.security.core.Authentication;
 import java.util.List;
 import java.util.UUID;
 
-import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/v1/chat")
 public class ChatController {
 
-    private static final String INSUFFICIENT_EVIDENCE = "I do not have enough relevant source information";
 
     private final RagService ragService;
     private final ChatSessionService chatSessionService;
@@ -67,9 +66,7 @@ public class ChatController {
             chatSessionService.append(sessionId, authentication.getName(), "user", request.message().trim(), List.of());
             chatSessionService.append(sessionId, authentication.getName(), "assistant", answer.actualOutput(), answer.retrievalContextDocumentIds());
         }
-        boolean insufficientEvidence = answer.actualOutput()
-                .toLowerCase(Locale.ROOT)
-                .contains(INSUFFICIENT_EVIDENCE.toLowerCase(Locale.ROOT));
+        boolean insufficientEvidence = Refusals.isRefusal(answer.actualOutput());
         return ResponseEntity.ok(new ChatResponse(
                 answer.actualOutput(),
                 answer.retrievalContextDocumentIds(),
