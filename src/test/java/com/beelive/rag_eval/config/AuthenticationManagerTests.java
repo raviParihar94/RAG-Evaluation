@@ -47,7 +47,7 @@ class AuthenticationManagerTests {
         var login = controller.login(new LoginRequest("admin", "a-pass")).getBody();
 
         assertEquals(List.of("ADMIN"), login.roles());
-        assertEquals(List.of("ADMIN"), configuration.jwtDecoder(secret)
+        assertEquals(List.of("ADMIN"), configuration.jwtDecoder(secret, org.mockito.Mockito.mock(com.beelive.rag_eval.service.TokenRevocationService.class))
                 .decode(login.accessToken()).getClaimAsStringList("roles"));
     }
 

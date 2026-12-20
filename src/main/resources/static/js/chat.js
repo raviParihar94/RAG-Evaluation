@@ -174,7 +174,9 @@ authForm.addEventListener('submit', async event => {
     } catch (error) { authStatus.hidden = false; authStatus.textContent = error.message; }
 });
 
-logout.addEventListener('click', () => {
+logout.addEventListener('click', async () => {
+    // Sign out locally even if the server cannot be reached.
+    await fetch('/api/auth/logout', {method: 'POST', headers: authHeaders()}).catch(() => {});
     signedOut();
     authStatus.textContent = 'Signed out';
     renderMessages([]);
