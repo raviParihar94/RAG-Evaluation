@@ -20,4 +20,25 @@ class ModelRerankerServiceTests {
 
         assertEquals(List.of(), service.rerank("query", List.of(), 2));
     }
+
+    @Test
+    void dropsPassagesTheModelScoresAsIrrelevant() {
+        List<Document> candidates = List.of(new Document("office"), new Document("leave"));
+
+        assertEquals(List.of("leave"), rerank("{\"items\":[{\"index\":0,\"score\":0.0},{\"index\":1,\"score\":0.9}]}", candidates));
+        assertEquals(List.of(), rerank("{\"items\":[{\"index\":1,\"score\":0.0}]}", candidates));
+    }
+
+    private static List<String> rerank(String modelResponse, List<Document> candidates) {
+        var model = org.mockito.Mockito.mock(org.springframework.ai.chat.model.ChatModel.class);
+        org.mockito.Mockito.when(model.getOptions())
+                .thenReturn(org.springframework.ai.chat.prompt.ChatOptions.builder().build());
+        org.mockito.Mockito.when(model.call(org.mockito.ArgumentMatchers.any(
+                org.springframework.ai.chat.prompt.Prompt.class)))
+                .thenReturn(new org.springframework.ai.chat.model.ChatResponse(List.of(
+                        new org.springframework.ai.chat.model.Generation(
+                                new org.springframework.ai.chat.messages.AssistantMessage(modelResponse)))));
+        return new ModelRerankerService(org.springframework.ai.chat.client.ChatClient.builder(model))
+                .rerank("question", candidates, 3).stream().map(Document::getText).toList();
+    }
 }

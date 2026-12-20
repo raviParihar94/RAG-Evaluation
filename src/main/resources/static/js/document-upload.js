@@ -30,6 +30,17 @@ dropZone.addEventListener('drop', event => {
     showFile(file);
 });
 
+async function waitForJob(job, headers) {
+    while (job.status === 'QUEUED' || job.status === 'RUNNING') {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const response = await fetch(`/api/v1/documents/jobs/${job.id}`, { headers });
+        if (!response.ok) throw new Error('Indexing continues, but its status could not be loaded.');
+        job = await response.json();
+    }
+    if (job.status === 'FAILED') throw new Error(job.error);
+    return job;
+}
+
 form.addEventListener('submit', async event => {
     event.preventDefault();
     errorMessage.hidden = true;
@@ -41,18 +52,20 @@ form.addEventListener('submit', async event => {
     data.delete('permissions');
     permissions.forEach(permission => data.append('permissions', permission));
     const accessToken = localStorage.getItem('rag-access-token');
+    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
     submitButton.disabled = true;
     submitButton.querySelector('span').textContent = 'Indexing document…';
     try {
-        const response = await fetch('/api/v1/documents/file', {
+        const response = await fetch('/api/v1/documents/jobs', {
             method: 'POST',
-            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            headers,
             body: data
         });
-        const payload = await response.json().catch(() => ({}));
+        let payload = await response.json().catch(() => ({}));
         if (response.status === 401) throw new Error('Open chat and sign in as an administrator, then upload again.');
         if (response.status === 403) throw new Error('Your account cannot index documents. Sign in as an administrator.');
         if (!response.ok) throw new Error(payload.message || 'The document could not be indexed. Please try again.');
+        payload = await waitForJob(payload, headers);
         const update = payload.reindexed ? `Indexed ${payload.chunkCount} searchable chunk${payload.chunkCount === 1 ? '' : 's'}.` : 'No changes detected; the current version is already indexed.';
         result.textContent = `${payload.documentId} is ready. ${update}`;
         result.hidden = false;
