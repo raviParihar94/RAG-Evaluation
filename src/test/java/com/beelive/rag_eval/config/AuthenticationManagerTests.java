@@ -49,7 +49,7 @@ class AuthenticationManagerTests {
                 new org.springframework.mock.web.MockHttpServletRequest()).getBody();
 
         assertEquals(List.of("ADMIN"), login.roles());
-        assertEquals(List.of("ADMIN"), configuration.jwtDecoder(secret)
+        assertEquals(List.of("ADMIN"), configuration.jwtDecoder(secret, org.mockito.Mockito.mock(com.beelive.rag_eval.service.TokenRevocationService.class))
                 .decode(login.accessToken()).getClaimAsStringList("roles"));
     }
 

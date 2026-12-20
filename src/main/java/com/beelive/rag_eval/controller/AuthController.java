@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -63,6 +64,7 @@ public class AuthController {
                 .toList();
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
+                .id(UUID.randomUUID().toString())
                 .issuer("rag-evaluation-demo")
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(TOKEN_LIFETIME_SECONDS))

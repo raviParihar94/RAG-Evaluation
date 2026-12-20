@@ -133,9 +133,10 @@ Chat sessions are owned by the authenticated JWT subject. Client-provided user I
 
 ```text
 POST /api/auth/login
+POST /api/auth/logout
 ```
 
-Request:
+Login request:
 
 ```json
 {"username":"user","password":"user123"}
