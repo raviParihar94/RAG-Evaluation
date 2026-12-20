@@ -167,6 +167,7 @@ Admin access is required.
 POST /api/v1/documents/file
 POST /api/v1/documents/text
 POST /api/v1/documents/database
+DELETE /api/v1/documents?tenant={tenant}&documentId={documentId}
 ```
 
 Text ingestion example:
