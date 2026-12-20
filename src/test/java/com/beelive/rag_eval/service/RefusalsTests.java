@@ -17,7 +17,11 @@ class RefusalsTests {
             "I cannot answer this question based on the documents.",
             "I'm unable to determine the date from the provided context.",
             "The office address is not mentioned in the provided context.",
-            "There is no information about this in the documents."})
+            "There is no information about this in the documents.",
+            // Answers produced by llama3.2
+            "I cannot provide an answer to that question based on the provided context, as it does not mention the CEO.",
+            "I cannot provide information about a CEO's salary as it is not present in the provided documents.",
+            "I cannot find any information about the CEO's salary in the provided documents."})
     void recognisesRefusals(String answer) {
         assertTrue(Refusals.isRefusal(answer));
     }

@@ -14,7 +14,8 @@ public final class Refusals {
                     + "[^.]{0,40}\\b(?:information|context|evidence|details)"
                     + "|(?:cannot|can't|can not|unable to|not able to) (?:answer|determine|find)\\b"
                     + "[^.]{0,40}\\b(?:question|context|documents?|sources?|information)"
-                    + "|(?:is|are) not (?:mentioned|provided|specified|stated|available|included)"
+                    + "|(?:cannot|can't|can not|unable to|not able to) provide (?:an? |any )?(?:\\w+ )?(?:answer|information)\\b"
+                    + "|(?:is|are) not (?:mentioned|provided|specified|stated|available|included|present)"
                     + " in the (?:provided |given |supplied )?(?:context|documents?|sources?|text)"
                     + "|(?:there is|contains?|has|have|found) no (?:relevant )?(?:information|mention)\\b");
 
