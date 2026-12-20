@@ -16,7 +16,6 @@ import org.xml.sax.SAXException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -35,11 +34,18 @@ public class DocumentParserService {
     private static final String MD_EXTENSION = ".md";
     private static final String PDF_EXTENSION = ".pdf";
 
-    private static final Pattern MARKDOWN_EMPHASIS = Pattern.compile("[*_`~]");
-    private static final Pattern HTML_TAG = Pattern.compile("<[^>]+>");
+    // Only paired markers are formatting. Underscores inside words and spaced asterisks are content.
+    private static final Pattern MARKDOWN_STARS = Pattern.compile("(\\*{1,3}|~~)(?=\\S)(.+?)(?<=\\S)\\1");
+    private static final Pattern MARKDOWN_UNDERSCORES =
+            Pattern.compile("(?<!\\w)(_{1,3})(?=\\S)(.+?)(?<=\\S)\\1(?!\\w)");
+    // Known tags only, so comparisons such as "x < 10 and y > 3" and placeholders are kept.
+    private static final Pattern HTML_TAG = Pattern.compile(
+            "(?i)<!--.*?-->|</?(?:a|b|blockquote|br|code|details|div|em|h[1-6]|hr|i|img|li|ol|p|pre|span|strong"
+                    + "|sub|summary|sup|table|tbody|td|th|thead|tr|u|ul)(?:\\s[^<>]*)?/?>");
     private static final Pattern WHITESPACE = Pattern.compile("[ \\t]+");
     private static final Pattern PAGE_MARKER = Pattern.compile("(?i)^(page\\s+\\d+(\\s+of\\s+\\d+)?|\\d+\\s*/\\s*\\d+)$");
-    private static final Pattern BOILERPLATE = Pattern.compile("(?i)^(copyright|confidential|all rights reserved).*");
+    private static final Pattern BOILERPLATE = Pattern.compile(
+            "(?i)^(?:(?:copyright|©|\\(c\\))\\s*(?:©|\\(c\\))?\\s*\\d{4}\\b.*|confidential|all rights reserved\\.?)$");
 
     private final Tika tika = new Tika();
 
@@ -112,34 +118,55 @@ public class DocumentParserService {
         StringBuilder plainText = new StringBuilder();
         for (String line : markdown.replace("\r\n", "\n").split("\n")) {
             String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.matches("[-=]{3,}")) {
+            if (trimmed.matches("[-=]{3,}")) {
                 continue;
             }
             plainText.append(trimmed).append('\n');
         }
-        return cleanText(MARKDOWN_EMPHASIS.matcher(plainText).replaceAll(""));
+        String text = HTML_TAG.matcher(plainText).replaceAll(" ").replace("`", "");
+        text = MARKDOWN_STARS.matcher(text).replaceAll("$2");
+        return cleanText(MARKDOWN_UNDERSCORES.matcher(text).replaceAll("$2"));
     }
 
     private String cleanText(String text) {
-        String withoutHtml = HTML_TAG.matcher(text).replaceAll(" ");
-        String normalized = WHITESPACE.matcher(withoutHtml.replace('\u00a0', ' ')).replaceAll(" ")
-                .replaceAll("(\\r?\\n){3,}", "\n\n")
-                .trim();
+        List<String> lines = text.replace('\u00a0', ' ').lines()
+                .map(line -> WHITESPACE.matcher(line).replaceAll(" ").trim())
+                .toList();
 
-        List<String> lines = normalized.lines().map(String::trim).filter(line -> !line.isBlank()).toList();
-
-        HashMap<String, Integer> lineCounts = new HashMap<>();
-        for (String line : lines) {
-            lineCounts.merge(line, 1, Integer::sum);
+        Set<String> seenPageHeaders = new HashSet<>();
+        StringBuilder result = new StringBuilder();
+        boolean paragraphBreak = false;
+        for (int index = 0; index < lines.size(); index++) {
+            String line = lines.get(index);
+            if (line.isEmpty()) {
+                paragraphBreak = true;
+                continue;
+            }
+            if (PAGE_MARKER.matcher(line).matches() || BOILERPLATE.matcher(line).matches()) {
+                continue;
+            }
+            // Running headers and footers repeat next to page markers. Repeats elsewhere are real content.
+            if (isBesidePageMarker(lines, index) && !seenPageHeaders.add(line)) {
+                continue;
+            }
+            if (!result.isEmpty()) {
+                result.append(paragraphBreak ? "\n\n" : "\n");
+            }
+            result.append(line);
+            paragraphBreak = false;
         }
+        return result.toString();
+    }
 
-        Set<String> seen = new HashSet<>();
-        return lines.stream()
-                .filter(line -> !PAGE_MARKER.matcher(line).matches())
-                .filter(line -> !BOILERPLATE.matcher(line).matches())
-                .filter(line -> line.length() > 120 || lineCounts.get(line) == 1 || seen.add(line))
-                .reduce((left, right) -> left + "\n" + right)
-                .orElse("")
-                .trim();
+    private boolean isBesidePageMarker(List<String> lines, int index) {
+        return isPageMarkerInDirection(lines, index, -1) || isPageMarkerInDirection(lines, index, 1);
+    }
+
+    private boolean isPageMarkerInDirection(List<String> lines, int index, int step) {
+        int current = index + step;
+        while (current >= 0 && current < lines.size() && lines.get(current).isEmpty()) {
+            current += step;
+        }
+        return current >= 0 && current < lines.size() && PAGE_MARKER.matcher(lines.get(current)).matches();
     }
 }
