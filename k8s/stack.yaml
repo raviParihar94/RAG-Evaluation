@@ -108,7 +108,7 @@ spec:
     spec:
       containers:
         - name: ollama
-          image: ollama/ollama:latest
+          image: ollama/ollama:0.32.5
           command: ["/bin/sh", "-c"]
           args:
             - ollama serve & server_pid=$!; until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull llama3.2:1b; ollama pull nomic-embed-text; wait $server_pid
