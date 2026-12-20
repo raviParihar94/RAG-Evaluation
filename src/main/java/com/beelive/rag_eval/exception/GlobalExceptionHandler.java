@@ -9,11 +9,14 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -30,9 +33,26 @@ public class GlobalExceptionHandler {
         }
 
         ErrorResponse body = new ErrorResponse(
-                Instant.now(), status.value(), ex.getMessage(), request.getRequestURI()
+                Instant.now(), status.value(), resolveMessage(ex), request.getRequestURI()
         );
         return ResponseEntity.status(status).body(body);
+    }
+
+    private String resolveMessage(Exception ex) {
+        if (ex instanceof BindException invalid) {
+            return invalid.getFieldErrors().stream()
+                    .map(error -> error.getField() + " " + error.getDefaultMessage())
+                    .sorted()
+                    .collect(Collectors.joining("; "));
+        }
+        if (ex instanceof HandlerMethodValidationException invalid) {
+            return invalid.getParameterValidationResults().stream()
+                    .flatMap(result -> result.getResolvableErrors().stream()
+                            .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
+                    .sorted()
+                    .collect(Collectors.joining("; "));
+        }
+        return ex.getMessage();
     }
 
     private HttpStatusCode resolveStatus(Exception ex) {

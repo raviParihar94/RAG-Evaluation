@@ -8,6 +8,7 @@ import com.beelive.rag_eval.model.ChatMessage;
 import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.service.RagService;
 import com.beelive.rag_eval.service.ChatSessionService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -53,7 +54,7 @@ public class ChatController {
     }
 
     @PostMapping
-    public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request, Authentication authentication) {
+    public ResponseEntity<ChatResponse> chat(@Valid @RequestBody ChatRequest request, Authentication authentication) {
         if (request == null || request.message() == null || request.message().isBlank()) {
             return ResponseEntity.badRequest().build();
         }

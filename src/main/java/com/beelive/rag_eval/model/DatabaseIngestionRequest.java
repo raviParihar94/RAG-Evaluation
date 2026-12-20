@@ -1,14 +1,17 @@
 package com.beelive.rag_eval.model;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 
 public record DatabaseIngestionRequest(
-        String tenant,
-        String documentId,
-        String version,
+        @NotBlank @Size(max = 255) String tenant,
+        @NotBlank @Size(max = 255) String documentId,
+        @NotBlank @Size(max = 255) String version,
         List<String> permissions,
-        String sourceUrl,
-        String query,
-        String contentColumn
+        @Size(max = 2048) String sourceUrl,
+        @NotBlank String query,
+        @NotBlank String contentColumn
 ) {
 }
