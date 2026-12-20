@@ -124,7 +124,20 @@ public class RagService {
                     .forEach(document -> candidates.putIfAbsent(document.getId(), document));
         }
         List<Document> documents = List.copyOf(candidates.values());
-        documents = this.modelRerankerService.rerank(userQuery, documents, this.rerankTopK);
+        return generateAnswer(userQuery, expectedOutput, documents);
+    }
+
+    /** Answers from the supplied contexts only, without reading or changing the knowledge base. */
+    public LLMTestCase answerFromContexts(String userQuery, String expectedOutput, List<String> contexts) {
+        List<Document> documents = contexts.stream()
+                .distinct()
+                .map(context -> Document.builder().id(contextId(context)).text(context).build())
+                .toList();
+        return generateAnswer(userQuery, expectedOutput, documents);
+    }
+
+    private LLMTestCase generateAnswer(String userQuery, String expectedOutput, List<Document> candidates) {
+        List<Document> documents = this.modelRerankerService.rerank(userQuery, candidates, this.rerankTopK);
         List<String> contexts = documents.stream().map(Document::getText).toList();
         List<String> documentIds = documents.stream().map(Document::getId).toList();
         List<String> sourceIds = documents.stream()
@@ -193,23 +206,6 @@ public class RagService {
             return userQuery;
         }
         return "Conversation context:\n" + conversationContext + "\n\nFollow-up question: " + userQuery;
-    }
-
-    public void addContexts(List<String> contexts) {
-        Map<String, Document> documentsById = contexts.stream()
-                .distinct()
-                .collect(java.util.stream.Collectors.toMap(
-                        this::contextId,
-                        context -> Document.builder()
-                                .id(contextId(context))
-                                .text(context)
-                                .build(),
-                        (first, ignored) -> first,
-                        LinkedHashMap::new));
-
-        this.vectorStore.delete(documentsById.keySet().stream().toList());
-        this.vectorStore.add(documentsById.values().stream()
-            .toList());
     }
 
     private String contextId(String context) {
