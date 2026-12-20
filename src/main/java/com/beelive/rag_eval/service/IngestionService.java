@@ -65,26 +65,9 @@ public class IngestionService {
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
+    /** Not a Flyway migration: Spring AI creates vector_store after migrations run, and the language is configurable. */
     @PostConstruct
-    void initializeRegistry() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS rag_ingested_documents (
-                    tenant VARCHAR(255) NOT NULL,
-                    document_id VARCHAR(255) NOT NULL,
-                    version VARCHAR(255) NOT NULL,
-                    content_hash VARCHAR(64) NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL,
-                    PRIMARY KEY (tenant, document_id)
-                )
-                """);
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS rag_ingested_chunks (
-                    tenant VARCHAR(255) NOT NULL,
-                    document_id VARCHAR(255) NOT NULL,
-                    chunk_id VARCHAR(255) NOT NULL,
-                    PRIMARY KEY (tenant, document_id, chunk_id)
-                )
-                """);
+    void initializeSearchIndex() {
         jdbcTemplate.execute("""
                 CREATE INDEX IF NOT EXISTS vector_store_content_%1$s_fts_idx
                 ON vector_store USING gin (to_tsvector('%1$s', content))

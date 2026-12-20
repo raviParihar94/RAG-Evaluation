@@ -27,7 +27,6 @@ class DatabaseIngestionTransactionTests {
         VectorStore vectorStore = mock(VectorStore.class);
         IngestionService service = new IngestionService(jdbc, vectorStore, new SemanticChunkerService(200));
         service.setTransactionManager(new JdbcTransactionManager(jdbc.getDataSource()));
-        service.initializeRegistry();
         service.ingestDatabaseQuery("SELECT 'first' AS content", "content", metadata("1"));
 
         doThrow(new IllegalStateException("embedding failed")).when(vectorStore).add(anyList());

@@ -47,18 +47,7 @@ public class IngestionJobService {
     }
 
     @PostConstruct
-    void initialize() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS ingestion_jobs (
-                    id UUID PRIMARY KEY,
-                    document_id VARCHAR(255) NOT NULL,
-                    status VARCHAR(16) NOT NULL,
-                    chunk_count INTEGER,
-                    reindexed BOOLEAN,
-                    error TEXT,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-                )
-                """);
+    void failInterruptedJobs() {
         jdbcTemplate.update("""
                 UPDATE ingestion_jobs SET status = 'FAILED', error = 'The application restarted. Upload the file again.'
                 WHERE status IN ('QUEUED', 'RUNNING')

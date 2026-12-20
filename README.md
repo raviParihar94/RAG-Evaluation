@@ -245,6 +245,10 @@ Hallucination rejection can be enabled with:
 rag.hallucination-detection.enabled=true
 ```
 
+## Database Changes
+
+[Flyway](https://documentation.red-gate.com/flyway) creates and upgrades the application tables at startup. To change them, add a file such as `src/main/resources/db/migration/V2__add_column.sql`. Never edit or delete a migration that has already run, and do not drop these tables by hand, because Flyway does not create them again. Spring AI manages the `vector_store` table.
+
 ## Tests and Build
 
 Run the build without tests:
@@ -276,10 +280,10 @@ Make sure `DB_PASSWORD` is set and that `nomic-embed-text` is installed. The emb
 
 ### Ingestion fails with `expected 1536 dimensions, not 768`
 
-The `vector_store` table was created by an earlier version with the wrong vector size, and existing tables are not resized. Drop it along with the ingestion registry, restart the application, and ingest your documents again:
+The `vector_store` table was created by an earlier version with the wrong vector size, and existing tables are not resized. Drop it, empty the ingestion registry, restart the application, and ingest your documents again:
 
 ```powershell
-docker exec rag-evaluation-postgres psql -U postgres -d rag_evaluation -c "DROP TABLE IF EXISTS vector_store, rag_ingested_chunks, rag_ingested_documents"
+docker exec rag-evaluation-postgres psql -U postgres -d rag_evaluation -c "DROP TABLE IF EXISTS vector_store" -c "TRUNCATE rag_ingested_chunks, rag_ingested_documents"
 ```
 
 When you change `OLLAMA_EMBEDDING_MODEL`, set `RAG_EMBEDDING_DIMENSIONS` to that model's output size and reset the tables the same way.
