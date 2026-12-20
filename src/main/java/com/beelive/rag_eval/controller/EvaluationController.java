@@ -8,6 +8,7 @@ import com.beelive.rag_eval.model.SeedAndRunRequest;
 import com.beelive.rag_eval.service.EvaluationService;
 import com.beelive.rag_eval.service.RagService;
 import com.beelive.rag_eval.service.SyntheticDatasetGeneratorService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,7 +46,7 @@ public class EvaluationController {
     }
 
     @PostMapping("/seed-and-run")
-    public ResponseEntity<EvaluationReport> seedAndRun(@RequestBody SeedAndRunRequest request) {
+    public ResponseEntity<EvaluationReport> seedAndRun(@Valid @RequestBody SeedAndRunRequest request) {
         LLMTestCase testCase = this.ragService.answerFromContexts(
                 request.query(),
                 request.expectedOutput(),

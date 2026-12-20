@@ -7,6 +7,9 @@ import com.beelive.rag_eval.model.IngestionResult;
 import com.beelive.rag_eval.service.DocumentParserService;
 import com.beelive.rag_eval.service.IngestionService;
 import org.springframework.http.MediaType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,9 +38,9 @@ public class IngestionController {
     @PostMapping(value = "/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<IngestionResult> ingestFile(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("tenant") String tenant,
-            @RequestParam("documentId") String documentId,
-            @RequestParam("version") String version,
+            @RequestParam("tenant") @NotBlank @Size(max = 255) String tenant,
+            @RequestParam("documentId") @NotBlank @Size(max = 255) String documentId,
+            @RequestParam("version") @NotBlank @Size(max = 255) String version,
             @RequestParam(value = "permissions", required = false) List<String> permissions,
             @RequestParam(value = "sourceUrl", required = false) String sourceUrl) throws IOException {
         String text = parserService.parse(file.getBytes(), file.getOriginalFilename(), file.getContentType());
@@ -55,7 +58,7 @@ public class IngestionController {
     }
 
     @PostMapping("/database")
-    public ResponseEntity<IngestionResult> ingestDatabaseContent(@RequestBody DatabaseIngestionRequest request) {
+    public ResponseEntity<IngestionResult> ingestDatabaseContent(@Valid @RequestBody DatabaseIngestionRequest request) {
         IngestionMetadata metadata = new IngestionMetadata(
                 request.tenant(), request.documentId(), request.version(),
                 request.permissions(), request.sourceUrl(), Instant.now());
@@ -64,7 +67,7 @@ public class IngestionController {
     }
 
     @PostMapping("/text")
-    public ResponseEntity<IngestionResult> ingestTextContent(@RequestBody TextIngestionRequest request) {
+    public ResponseEntity<IngestionResult> ingestTextContent(@Valid @RequestBody TextIngestionRequest request) {
         IngestionMetadata metadata = new IngestionMetadata(
                 request.tenant(), request.documentId(), request.version(),
                 request.permissions(), request.sourceUrl(), Instant.now());

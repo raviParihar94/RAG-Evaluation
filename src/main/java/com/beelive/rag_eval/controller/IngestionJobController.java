@@ -3,6 +3,8 @@ package com.beelive.rag_eval.controller;
 import com.beelive.rag_eval.model.IngestionJob;
 import com.beelive.rag_eval.model.IngestionMetadata;
 import com.beelive.rag_eval.service.IngestionJobService;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +33,9 @@ public class IngestionJobController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<IngestionJob> submit(
             @RequestParam("file") MultipartFile file,
-            @RequestParam("tenant") String tenant,
-            @RequestParam("documentId") String documentId,
-            @RequestParam("version") String version,
+            @RequestParam("tenant") @NotBlank @Size(max = 255) String tenant,
+            @RequestParam("documentId") @NotBlank @Size(max = 255) String documentId,
+            @RequestParam("version") @NotBlank @Size(max = 255) String version,
             @RequestParam(value = "permissions", required = false) List<String> permissions,
             @RequestParam(value = "sourceUrl", required = false) String sourceUrl) throws IOException {
         IngestionMetadata metadata = new IngestionMetadata(

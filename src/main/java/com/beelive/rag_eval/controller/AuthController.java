@@ -4,6 +4,7 @@ import com.beelive.rag_eval.model.LoginRequest;
 import com.beelive.rag_eval.model.LoginResponse;
 import com.beelive.rag_eval.service.LoginAttemptService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,7 +45,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request, HttpServletRequest http) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         String address = http.getRemoteAddr();
         loginAttempts.requireAllowed(request.username(), address);
         Authentication authentication;

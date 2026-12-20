@@ -1,12 +1,17 @@
 package com.beelive.rag_eval.model;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+
 import java.util.List;
 
 public record SeedAndRunRequest(
-        List<String> contexts,
-        String query,
+        @NotEmpty List<String> contexts,
+        @NotBlank String query,
         String expectedOutput,
-        Double threshold
+        @DecimalMin("0.0") @DecimalMax("1.0") Double threshold
 ) {
     public double resolvedThreshold() {
         return threshold == null ? 0.7 : threshold;
