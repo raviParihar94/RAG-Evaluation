@@ -66,7 +66,7 @@ Set a PostgreSQL password for Docker Compose. Do not commit `.env` or credential
 ```powershell
 $env:DB_PASSWORD = "replace-with-a-local-password"
 docker compose up -d
-mvn spring-boot:run
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
 The application is available at [http://localhost:8081](http://localhost:8081).
@@ -75,7 +75,7 @@ For a packaged application:
 
 ```powershell
 mvn clean package -DskipTests
-java -jar target/RAG-Evaluation-Demo-app-0.0.1-SNAPSHOT.jar
+java -jar target/RAG-Evaluation-Demo-app-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
 ```
 
 When using a local PostgreSQL instance, configure:
@@ -90,7 +90,7 @@ $env:DB_PASSWORD = "your-password"
 
 The application issues signed JWTs from `POST /api/auth/login`.
 
-Development defaults:
+Passwords are required at startup. The `local` profile supplies these development defaults:
 
 | Username | Password | Role |
 | --- | --- | --- |

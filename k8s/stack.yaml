@@ -180,6 +180,21 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: OLLAMA_BASE_URL
               value: http://ollama:11434
+            - name: APP_AUTH_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-auth-secret
+                  key: ADMIN_PASSWORD
+            - name: APP_AUTH_EVALUATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-auth-secret
+                  key: EVALUATOR_PASSWORD
+            - name: APP_AUTH_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-auth-secret
+                  key: USER_PASSWORD
             - name: OLLAMA_CHAT_MODEL
               value: llama3.2:1b
             - name: OLLAMA_EMBEDDING_MODEL

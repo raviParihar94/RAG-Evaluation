@@ -57,7 +57,7 @@ docker compose ps
 Wait until the `postgres` service is healthy, then start the application:
 
 ```powershell
-mvn spring-boot:run
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
 The application listens on `http://localhost:8081`.
@@ -93,6 +93,9 @@ docker run --rm --name rag-evaluation-app --network rag-evaluation-demo-app_defa
   --env DB_URL=jdbc:postgresql://postgres:5432/rag_evaluation `
   --env DB_USERNAME=postgres `
   --env DB_PASSWORD=$env:DB_PASSWORD `
+  --env APP_AUTH_ADMIN_PASSWORD=$env:APP_AUTH_ADMIN_PASSWORD `
+  --env APP_AUTH_EVALUATOR_PASSWORD=$env:APP_AUTH_EVALUATOR_PASSWORD `
+  --env APP_AUTH_USER_PASSWORD=$env:APP_AUTH_USER_PASSWORD `
   --env OLLAMA_BASE_URL=http://host.docker.internal:11434 `
   --env OLLAMA_CHAT_MODEL=llama3.2:1b `
   --env OLLAMA_EMBEDDING_MODEL=nomic-embed-text `
@@ -133,6 +136,10 @@ kubectl create secret generic postgres-secret --namespace rag-evaluation `
   --from-literal=POSTGRES_USER=postgres `
   --from-literal=POSTGRES_PASSWORD=$env:DB_PASSWORD `
   --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic app-auth-secret --namespace rag-evaluation `
+  --from-literal=ADMIN_PASSWORD=$env:APP_AUTH_ADMIN_PASSWORD `
+  --from-literal=EVALUATOR_PASSWORD=$env:APP_AUTH_EVALUATOR_PASSWORD `
+  --from-literal=USER_PASSWORD=$env:APP_AUTH_USER_PASSWORD
 kubectl apply -f k8s/stack.yaml
 ```
 
