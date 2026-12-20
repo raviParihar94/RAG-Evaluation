@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.PostConstruct;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,31 +24,6 @@ public class ChatSessionService {
     public ChatSessionService(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
-    }
-
-    @PostConstruct
-    void initializeSchema() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS chat_sessions (
-                    id UUID PRIMARY KEY,
-                    user_id VARCHAR(255) NOT NULL,
-                    title VARCHAR(255) NOT NULL,
-                    created_at TIMESTAMPTZ NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL
-                )
-                """);
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS chat_messages (
-                    id UUID PRIMARY KEY,
-                    session_id UUID NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
-                    sender VARCHAR(32) NOT NULL,
-                    content TEXT NOT NULL,
-                    source_document_ids TEXT NOT NULL DEFAULT '[]',
-                    created_at TIMESTAMPTZ NOT NULL
-                )
-                """);
-        jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS chat_sessions_user_updated_idx ON chat_sessions(user_id, updated_at DESC)");
-        jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS chat_messages_session_created_idx ON chat_messages(session_id, created_at)");
     }
 
     public ChatSession create(String userId) {

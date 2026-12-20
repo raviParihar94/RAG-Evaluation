@@ -1,6 +1,5 @@
 package com.beelive.rag_eval.service;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -15,16 +14,6 @@ public class TokenRevocationService {
 
     public TokenRevocationService(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
-    }
-
-    @PostConstruct
-    void initializeSchema() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS revoked_tokens (
-                    token_id VARCHAR(64) PRIMARY KEY,
-                    expires_at TIMESTAMPTZ NOT NULL
-                )
-                """);
     }
 
     public void revoke(String tokenId, Instant expiresAt) {

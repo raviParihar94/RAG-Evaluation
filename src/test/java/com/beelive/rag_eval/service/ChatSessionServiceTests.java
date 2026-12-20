@@ -2,7 +2,6 @@ package com.beelive.rag_eval.service;
 
 import com.beelive.rag_eval.TestDatabase;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,11 +18,6 @@ class ChatSessionServiceTests {
 
     private final JdbcTemplate jdbc = TestDatabase.freshSchema("it_chat_sessions");
     private final ChatSessionService service = new ChatSessionService(jdbc, new ObjectMapper());
-
-    @BeforeEach
-    void createTables() {
-        service.initializeSchema();
-    }
 
     @Test
     void hidesSessionsFromOtherUsers() {

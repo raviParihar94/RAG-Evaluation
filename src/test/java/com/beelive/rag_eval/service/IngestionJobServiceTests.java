@@ -36,7 +36,7 @@ class IngestionJobServiceTests {
 
     @BeforeEach
     void start() {
-        jobs.initialize();
+        jobs.failInterruptedJobs();
     }
 
     @AfterEach
@@ -76,7 +76,7 @@ class IngestionJobServiceTests {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO ingestion_jobs (id, document_id, status) VALUES (?, 'guide', 'RUNNING')", id);
 
-        jobs.initialize();
+        jobs.failInterruptedJobs();
 
         assertEquals("FAILED", jobs.find(id).status());
         assertThrows(NoSuchElementException.class, () -> jobs.find(UUID.randomUUID()));
