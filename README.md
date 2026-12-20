@@ -42,7 +42,7 @@ Spring Boot controllers
 ## Requirements
 
 - JDK 21 or newer
-- Docker Desktop
+- Docker Desktop (a separate PostgreSQL needs pgvector 0.8 or newer)
 - Maven, or the included `mvnw.cmd`
 - Ollama, unless it is provided by your container or Kubernetes setup
 
@@ -131,6 +131,12 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 
 Chat sessions are owned by the authenticated JWT subject. Client-provided user IDs are not trusted for session access.
 
+### Document access
+
+Users find only documents of their own tenant. If a document has access groups, the user must also be in one of them. A document without groups is open to its whole tenant. Names must match exactly, including upper and lower case. Administrators can find every document.
+
+This applies to chat and evaluation. Answers already saved in a chat stay visible to its owner. Accounts created before this feature, and the initial accounts, belong to the tenant `default` with no groups.
+
 ## REST API
 
 ### Authentication
@@ -160,13 +166,13 @@ POST  /api/v1/users/me/password
 Create a user. Passwords need 12 to 72 characters:
 
 ```json
-{"username":"asha","password":"a-long-password","role":"USER"}
+{"username":"asha","password":"a-long-password","role":"USER","tenant":"acme","groups":["hr"]}
 ```
 
 Update a user with any of these fields:
 
 ```json
-{"role":"EVALUATOR","enabled":false,"password":"another-long-password"}
+{"role":"EVALUATOR","enabled":false,"password":"another-long-password","tenant":"acme","groups":["hr","managers"]}
 ```
 
 ### Chat
@@ -324,6 +330,8 @@ Sign in again and replace the browser's stored token. The default development ac
 The account does not have the required role. Document ingestion requires `ADMIN`; evaluation requires `EVALUATOR` or `ADMIN`.
 
 ### Chat returns a refusal
+
+Check that the user's tenant and groups match the document's tenant and access groups. Administrators can see them with `GET /api/v1/users`.
 
 The retriever did not find enough relevant context, or hallucination detection rejected unsupported claims. Check the cited source IDs and verify that the document was ingested into the active PostgreSQL database.
 

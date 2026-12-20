@@ -51,7 +51,7 @@
                 <div class="form-grid">
                     <label>Tenant <span>*</span>
                         <input name="tenant" autocomplete="organization" placeholder="e.g. acme" required maxlength="255">
-                        <small>Keeps this source grouped with the right organization.</small>
+                        <small>Only users of this tenant can find this document.</small>
                     </label>
                     <label>Document ID <span>*</span>
                         <input name="documentId" placeholder="e.g. employee-handbook" required maxlength="255">
@@ -68,7 +68,7 @@
                 </div>
                 <label class="permissions">Access groups <em>optional</em>
                     <input name="permissions" placeholder="e.g. support, hr, managers">
-                    <small>Separate multiple groups with commas. These permissions are stored with every chunk.</small>
+                    <small>Separate multiple groups with commas. Only users in one of these groups can find this document. Leave empty for the whole tenant.</small>
                 </label>
             </section>
 

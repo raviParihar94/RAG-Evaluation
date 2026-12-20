@@ -7,6 +7,7 @@ import com.beelive.rag_eval.model.ChatSession;
 import com.beelive.rag_eval.model.ChatMessage;
 import com.beelive.rag_eval.model.LLMTestCase;
 import com.beelive.rag_eval.service.RagService;
+import com.beelive.rag_eval.service.UserAccountService;
 import com.beelive.rag_eval.service.Refusals;
 import com.beelive.rag_eval.service.ChatSessionService;
 import jakarta.validation.Valid;
@@ -32,8 +33,10 @@ public class ChatController {
 
     private final RagService ragService;
     private final ChatSessionService chatSessionService;
+    private final UserAccountService users;
 
-    public ChatController(RagService ragService, ChatSessionService chatSessionService) {
+    public ChatController(RagService ragService, ChatSessionService chatSessionService, UserAccountService users) {
+        this.users = users;
         this.ragService = ragService;
         this.chatSessionService = chatSessionService;
     }
@@ -81,7 +84,8 @@ public class ChatController {
             // Saved before the model call so the question survives a failed answer.
             chatSessionService.append(sessionId, authentication.getName(), "user", request.message().trim(), List.of());
         }
-        LLMTestCase answer = ragService.answer(request.message().trim(), history);
+        LLMTestCase answer = ragService.answer(
+                request.message().trim(), history, users.accessScope(authentication.getName()));
         if (sessionId != null) {
             chatSessionService.append(sessionId, authentication.getName(), "assistant", answer.actualOutput(), answer.retrievalContextDocumentIds());
         }

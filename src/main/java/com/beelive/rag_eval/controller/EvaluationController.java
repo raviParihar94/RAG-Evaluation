@@ -8,6 +8,8 @@ import com.beelive.rag_eval.model.SeedAndRunRequest;
 import com.beelive.rag_eval.service.EvaluationService;
 import com.beelive.rag_eval.service.RagService;
 import com.beelive.rag_eval.service.SyntheticDatasetGeneratorService;
+import com.beelive.rag_eval.service.UserAccountService;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,12 +24,15 @@ public class EvaluationController {
     private final EvaluationService evaluationService;
     private final BatchEvaluationService batchEvaluationService;
     private final SyntheticDatasetGeneratorService datasetGeneratorService;
+    private final UserAccountService users;
 
     public EvaluationController(
             RagService ragService,
             EvaluationService evaluationService,
             BatchEvaluationService batchEvaluationService,
-            SyntheticDatasetGeneratorService datasetGeneratorService) {
+            SyntheticDatasetGeneratorService datasetGeneratorService,
+            UserAccountService users) {
+        this.users = users;
         this.ragService = ragService;
         this.evaluationService = evaluationService;
         this.batchEvaluationService = batchEvaluationService;
@@ -38,9 +43,11 @@ public class EvaluationController {
     public ResponseEntity<EvaluationReport> runSingleEvaluation(
             @RequestParam String query,
             @RequestParam String expectedOutput,
-            @RequestParam(defaultValue = "0.7") double threshold) {
+            @RequestParam(defaultValue = "0.7") double threshold,
+            Authentication authentication) {
 
-        LLMTestCase testCase = this.ragService.executePipeline(query, expectedOutput);
+        LLMTestCase testCase = this.ragService.executePipeline(
+                query, expectedOutput, users.accessScope(authentication.getName()));
         EvaluationReport report = this.evaluationService.evaluateTestCase(testCase, threshold);
         return ResponseEntity.ok(report);
     }

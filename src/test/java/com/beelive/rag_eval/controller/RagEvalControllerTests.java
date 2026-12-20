@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.evaluator.AnswerRelevancyEvaluator;
 import com.beelive.rag_eval.evaluator.FaithfulnessEvaluator;
 import com.beelive.rag_eval.model.LLMTestCase;
@@ -27,12 +28,12 @@ class RagEvalControllerTests {
         AnswerRelevancyEvaluator relevancy = mock(AnswerRelevancyEvaluator.class);
         FaithfulnessEvaluator faithfulness = mock(FaithfulnessEvaluator.class);
         LLMTestCase testCase = new LLMTestCase("query", "answer", "expected", List.of("context"));
-        when(ragService.executePipeline("query", "expected")).thenReturn(testCase);
+        when(ragService.executePipeline("query", "expected", TestScopes.ACME)).thenReturn(testCase);
         when(relevancy.evaluate(testCase, 0.7)).thenReturn(new MetricResult("relevancy", 0.8, "good", true));
         when(faithfulness.evaluate(testCase, 0.7)).thenReturn(new MetricResult("faithfulness", 0.9, "good", true));
-        MockMvc mockMvc = standaloneSetup(new RagEvalController(ragService, relevancy, faithfulness)).build();
+        MockMvc mockMvc = standaloneSetup(new RagEvalController(ragService, relevancy, faithfulness, TestScopes.users())).build();
 
-        mockMvc.perform(post("/api/eval/run")
+        mockMvc.perform(post("/api/eval/run").principal(TestScopes.USER)
                         .param("query", "query")
                         .param("expectedOutput", "expected"))
                 .andExpect(status().isOk())

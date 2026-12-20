@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.exception.GlobalExceptionHandler;
 import com.beelive.rag_eval.service.ChatSessionService;
 import com.beelive.rag_eval.service.DocumentParserService;
@@ -28,7 +29,7 @@ class RequestValidationTests {
     private final MockMvc mockMvc = standaloneSetup(
             new IngestionController(mock(DocumentParserService.class), ingestion),
             new IngestionJobController(jobs),
-            new ChatController(rag, mock(ChatSessionService.class)))
+            new ChatController(rag, mock(ChatSessionService.class), TestScopes.users()))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
 
