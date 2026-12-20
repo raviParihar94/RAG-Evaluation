@@ -10,6 +10,7 @@ import com.beelive.rag_eval.service.RagService;
 import com.beelive.rag_eval.service.Refusals;
 import com.beelive.rag_eval.service.ChatSessionService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,6 +50,12 @@ public class ChatController {
     @GetMapping("/sessions/{sessionId}/messages")
     public List<ChatMessage> messages(@PathVariable UUID sessionId, Authentication authentication) {
         return chatSessionService.messages(sessionId, authentication.getName());
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    public ResponseEntity<Void> deleteSession(@PathVariable UUID sessionId, Authentication authentication) {
+        chatSessionService.delete(sessionId, authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
     /** Source IDs select stored chunks directly, so only server-side history may supply them. */

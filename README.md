@@ -150,6 +150,7 @@ POST /api/v1/chat
 GET  /api/v1/chat/sessions
 POST /api/v1/chat/sessions
 GET  /api/v1/chat/sessions/{sessionId}/messages
+DELETE /api/v1/chat/sessions/{sessionId}
 ```
 
 A chat request can include a session ID:

@@ -100,6 +100,12 @@ public class ChatSessionService {
         }
     }
 
+    /** Messages are removed by the foreign key's cascade. */
+    public void delete(UUID sessionId, String userId) {
+        requireOwnedSession(sessionId, userId);
+        jdbcTemplate.update("DELETE FROM chat_sessions WHERE id = ? AND user_id = ?", sessionId, userId);
+    }
+
     public List<ChatMessageDto> historyDtos(UUID sessionId, String userId) {
         return messages(sessionId, userId).stream()
                 .map(message -> new ChatMessageDto(message.sender(), message.text(), message.sourceDocumentIds()))
