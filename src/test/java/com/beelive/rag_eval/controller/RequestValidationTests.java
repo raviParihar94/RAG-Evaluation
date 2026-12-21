@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import java.nio.charset.StandardCharsets;
 import com.beelive.rag_eval.TestScopes;
 import com.beelive.rag_eval.exception.GlobalExceptionHandler;
 import com.beelive.rag_eval.service.ChatSessionService;
@@ -45,7 +46,7 @@ class RequestValidationTests {
     @Test
     void namesBlankUploadFields() throws Exception {
         mockMvc.perform(multipart("/api/v1/documents/file")
-                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "text".getBytes()))
+                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "text".getBytes(StandardCharsets.UTF_8)))
                         .param("tenant", " ").param("documentId", "guide").param("version", "1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("tenant must not be blank"));
@@ -55,7 +56,7 @@ class RequestValidationTests {
     @Test
     void namesBlankBackgroundUploadFields() throws Exception {
         mockMvc.perform(multipart("/api/v1/documents/jobs")
-                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "text".getBytes()))
+                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "text".getBytes(StandardCharsets.UTF_8)))
                         .param("tenant", "acme").param("documentId", " ").param("version", "1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("documentId must not be blank"));

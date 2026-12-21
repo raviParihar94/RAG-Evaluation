@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.evaluator;
 
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.beelive.rag_eval.config.JudgeModelConfiguration;
@@ -10,7 +11,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Independent verification component that checks if factual claims in the answer
@@ -68,8 +70,8 @@ public class GroundednessVerifier {
             return 0.0;
         }
 
-        String contextCombined = String.join(" ", context).toLowerCase();
-        String answerLower = answer.toLowerCase();
+        String contextCombined = String.join(" ", context).toLowerCase(Locale.ROOT);
+        String answerLower = answer.toLowerCase(Locale.ROOT);
 
         // Split answer into sentences/claims
         String[] sentences = answerLower.split("(?<=[.!?])\\s+");
@@ -80,7 +82,9 @@ public class GroundednessVerifier {
         int matchedCount = 0;
         for (String sentence : sentences) {
             String cleanSentence = sentence.trim();
-            if (cleanSentence.isEmpty()) continue;
+            if (cleanSentence.isEmpty()) {
+                continue;
+            }
 
             // Check if significant parts of sentence appear in context
             if (isSentenceInContext(cleanSentence, contextCombined)) {
@@ -101,7 +105,7 @@ public class GroundednessVerifier {
         int matches = 0;
 
         for (String token : tokens) {
-            if (token.length() > 3 && context.contains(token.toLowerCase())) {
+            if (token.length() > 3 && context.contains(token.toLowerCase(Locale.ROOT))) {
                 matches++;
             }
         }
@@ -126,6 +130,9 @@ public class GroundednessVerifier {
                     .user(renderedPrompt)
                     .call()
                     .entity(ClaimVerificationResponse.class);
+            if (response == null) {
+                return new ClaimVerificationResult(0.5, List.of(), "Verification skipped: no usable result");
+            }
 
             return new ClaimVerificationResult(
                     Math.max(0.0, Math.min(1.0, response.score())),

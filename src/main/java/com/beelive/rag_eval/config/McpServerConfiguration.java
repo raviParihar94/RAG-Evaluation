@@ -60,13 +60,15 @@ class McpServerConfiguration {
         return new ProviderManager(provider);
     }
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     @Bean
     SecretKey jwtSecret(@Value("${app.auth.jwt-secret:}") String secret) {
         if (secret.isBlank()) {
             log.warn("APP_AUTH_JWT_SECRET is not set. Using a random secret: logins end when the app restarts "
                     + "and cannot be shared between instances.");
             byte[] random = new byte[32];
-            new SecureRandom().nextBytes(random);
+            RANDOM.nextBytes(random);
             return new SecretKeySpec(random, "HmacSHA256");
         }
         if (secret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32) {
@@ -149,7 +151,7 @@ class McpServerConfiguration {
                 .anyRequest().authenticated())
                 .csrf(csrf -> csrf.disable())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
-        
+
         return http.build();
     }
 }

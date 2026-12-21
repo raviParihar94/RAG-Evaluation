@@ -87,9 +87,9 @@ public class ChatSessionService {
     }
 
     private void requireOwnedSession(UUID sessionId, String userId) {
-        if (sessionId == null || jdbcTemplate.queryForObject(
+        if (sessionId == null || java.util.Objects.requireNonNullElse(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM chat_sessions WHERE id = ? AND user_id = ?",
-                Integer.class, sessionId, requireUserId(userId)) == 0) {
+                Integer.class, sessionId, requireUserId(userId)), 0) == 0) {
             throw new NoSuchElementException("Chat session was not found");
         }
     }

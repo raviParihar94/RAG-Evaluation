@@ -97,8 +97,9 @@ public class UserAccountService implements UserDetailsService {
     }
 
     public int tokenVersion(String username) {
-        return jdbcTemplate.queryForObject(
+        Integer version = jdbcTemplate.queryForObject(
                 "SELECT token_version FROM app_users WHERE username = ?", Integer.class, username);
+        return version == null ? 0 : version;
     }
 
     /** False once the account is disabled or its role or password changed after the token was issued. */
@@ -199,6 +200,7 @@ public class UserAccountService implements UserDetailsService {
     }
 
     private int count(String sql) {
-        return jdbcTemplate.queryForObject(sql, Integer.class);
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class);
+        return count == null ? 0 : count;
     }
 }

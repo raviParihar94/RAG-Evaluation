@@ -1,5 +1,7 @@
 package com.beelive.rag_eval.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.beelive.rag_eval.evaluator.Evaluator;
 import com.beelive.rag_eval.model.EvaluationReport;
 import com.beelive.rag_eval.model.LLMTestCase;
@@ -37,7 +39,7 @@ class EvaluationServiceTests {
         EvaluationReport report = new EvaluationService(List.of(evaluator))
                 .evaluateTestCase(testCase, 0.7);
 
-        assertTrue(!report.overallPassed());
+        assertFalse(report.overallPassed());
     }
 
     @Test
@@ -53,8 +55,8 @@ class EvaluationServiceTests {
         EvaluationReport report = new EvaluationService(List.of(malformed, healthy))
                 .evaluateTestCase(testCase, 0.7);
 
-        assertTrue(!report.overallPassed());
-        assertTrue(report.results().size() == 2);
+        assertFalse(report.overallPassed());
+        assertEquals(2, report.results().size());
         assertTrue(report.results().get(0).reason().startsWith("Evaluation failed"));
         assertTrue(report.results().get(1).passed());
     }

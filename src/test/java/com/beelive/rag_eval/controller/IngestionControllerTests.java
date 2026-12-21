@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import java.nio.charset.StandardCharsets;
 import com.beelive.rag_eval.model.DatabaseIngestionRequest;
 import com.beelive.rag_eval.model.IngestionMetadata;
 import com.beelive.rag_eval.model.IngestionResult;
@@ -31,7 +32,7 @@ class IngestionControllerTests {
         MockMvc mockMvc = standaloneSetup(new IngestionController(parser, service)).build();
 
         mockMvc.perform(multipart("/api/v1/documents/file")
-                        .file(new MockMultipartFile("file", "guide.md", "text/markdown", "# Guide".getBytes()))
+                        .file(new MockMultipartFile("file", "guide.md", "text/markdown", "# Guide".getBytes(StandardCharsets.UTF_8)))
                         .param("tenant", "acme")
                         .param("documentId", "guide")
                         .param("version", "1")

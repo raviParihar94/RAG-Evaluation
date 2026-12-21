@@ -45,6 +45,9 @@ public class ContextualPrecisionEvaluator implements Evaluator {
                 .user(renderedPrompt)
                 .call()
                 .entity(EvaluationResponse.class);
+        if (response == null) {
+            return new MetricResult(METRIC_NAME, 0.0, "The judge model returned no usable result", false);
+        }
 
         double score = Math.max(0.0, Math.min(1.0, response.score()));
         return new MetricResult(METRIC_NAME, score, Objects.requireNonNullElse(response.reason(), ""), score >= threshold);
