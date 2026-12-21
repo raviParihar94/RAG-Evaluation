@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<ruleset name="RAG Evaluation"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>
+        Likely errors, bad practices and security problems. Each rule left out says why: they reported
+        opinions, or code that is correct, and so many of them would hide the real findings.
+    </description>
+
+    <rule ref="category/java/errorprone.xml">
+        <!-- Repeated strings such as JSON keys and SQL are clearer in place than as constants -->
+        <exclude name="AvoidDuplicateLiterals"/>
+        <exclude name="AvoidLiteralsInIfCondition"/>
+        <!-- Records and accessors share names with their fields by design -->
+        <exclude name="AvoidFieldNameMatchingMethodName"/>
+        <!-- Test helpers such as TestDatabase are not test classes -->
+        <exclude name="TestClassWithoutTestCases"/>
+    </rule>
+
+    <rule ref="category/java/bestpractices.xml">
+        <!-- Style opinions for tests -->
+        <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
+        <exclude name="UnitTestContainsTooManyAsserts"/>
+        <exclude name="UnitTestShouldIncludeAssert"/>
+        <!-- SLF4J placeholders already avoid building the message when the level is off -->
+        <exclude name="GuardLogStatement"/>
+        <!-- Addresses in tests are test data -->
+        <exclude name="AvoidUsingHardCodedIP"/>
+        <!-- Method references such as RowMapper need the full signature -->
+        <exclude name="UnusedFormalParameter"/>
+        <exclude name="ImplicitFunctionalInterface"/>
+    </rule>
+    <!-- Still checked: test methods that assert nothing, except MockMvc andExpect and Mockito verify -->
+    <rule ref="category/java/bestpractices.xml/UnitTestShouldIncludeAssert">
+        <properties>
+            <property name="extraAssertMethodNames" value="andExpect,verify,assertThrows,assertDoesNotThrow"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/security.xml"/>
+
+    <rule ref="category/java/multithreading.xml">
+        <!-- Rule for old J2EE containers; Spring manages this executor's lifecycle -->
+        <exclude name="DoNotUseThreads"/>
+        <!-- Reports every local HashMap, which no other thread can see -->
+        <exclude name="UseConcurrentHashMap"/>
+    </rule>
+</ruleset>

@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.core.io.ByteArrayResource;
@@ -15,7 +16,7 @@ class AIModelEvaluationServiceTests {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(mock(ChatClient.class));
         AIModelEvaluationService service = new AIModelEvaluationService(
-                builder, new ByteArrayResource("prompt".getBytes()));
+                builder, new ByteArrayResource("prompt".getBytes(StandardCharsets.UTF_8)));
 
         assertThrows(IllegalArgumentException.class, () -> service.evaluate(null, -0.1));
     }
@@ -25,7 +26,7 @@ class AIModelEvaluationServiceTests {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.build()).thenReturn(mock(ChatClient.class));
         AIModelEvaluationService service = new AIModelEvaluationService(
-                builder, new ByteArrayResource("prompt".getBytes()));
+                builder, new ByteArrayResource("prompt".getBytes(StandardCharsets.UTF_8)));
 
         assertThrows(IllegalArgumentException.class, () -> service.evaluate(null, 1.1));
     }

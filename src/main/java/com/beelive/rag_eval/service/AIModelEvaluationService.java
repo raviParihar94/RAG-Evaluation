@@ -41,6 +41,9 @@ public class AIModelEvaluationService {
                 .user(prompt)
                 .call()
                 .entity(JudgeResponse.class);
+        if (response == null) {
+            throw new IllegalStateException("The judge model returned no usable result");
+        }
         double overall = average(response.answerCorrectness(), response.faithfulness(),
                 response.answerRelevance(), response.citationPrecision(), response.refusalAccuracy());
         return new AIModelEvaluationResult(

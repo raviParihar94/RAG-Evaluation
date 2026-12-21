@@ -9,13 +9,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootApplication
 public class RagEvaluationDemoAppApplication {
 
-	@Bean
-	ObjectMapper objectMapper() {
-		return new ObjectMapper();
-	}
+    @Bean
+    ObjectMapper objectMapper() {
+        return new ObjectMapper();
+    }
 
-	public static void main(String[] args) {
-		SpringApplication.run(RagEvaluationDemoAppApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(RagEvaluationDemoAppApplication.class, args);
+    }
 
 }

@@ -1,7 +1,12 @@
 package com.beelive.rag_eval.service;
 
 import com.beelive.rag_eval.model.AccessScope;
-import com.beelive.rag_eval.model.*;
+import com.beelive.rag_eval.model.EvaluationReport;
+import com.beelive.rag_eval.model.GoldenCaseResult;
+import com.beelive.rag_eval.model.GoldenEvaluationReport;
+import com.beelive.rag_eval.model.GoldenTestCase;
+import com.beelive.rag_eval.model.LLMTestCase;
+import com.beelive.rag_eval.model.MetricResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 

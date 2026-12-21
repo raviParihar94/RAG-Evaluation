@@ -6,13 +6,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 
 /**
  * Independent hallucination detection evaluator using the GroundednessVerifier.
  * This is NOT a traditional LLM-based evaluator but a fact-checking component
  * that verifies answer claims are actually grounded in retrieved context.
- * 
+ *
  * This is critical for detecting hallucinations where the LLM generates
  * plausible-sounding but unsupported facts (e.g., wrong company names).
  */
