@@ -39,7 +39,7 @@ Optional model settings:
 
 ```powershell
 $env:OLLAMA_BASE_URL = "http://localhost:11434"
-$env:OLLAMA_CHAT_MODEL = "llama3.2:1b"
+$env:OLLAMA_CHAT_MODEL = "llama3.2"
 $env:OLLAMA_EMBEDDING_MODEL = "nomic-embed-text"
 ```
 
@@ -66,7 +66,7 @@ If Ollama is not already running on the host, start it and download the configur
 
 ```powershell
 ollama serve
-ollama pull llama3.2:1b
+ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
 
@@ -97,7 +97,7 @@ docker run --rm --name rag-evaluation-app --network rag-evaluation-demo-app_defa
   --env APP_AUTH_EVALUATOR_PASSWORD=$env:APP_AUTH_EVALUATOR_PASSWORD `
   --env APP_AUTH_USER_PASSWORD=$env:APP_AUTH_USER_PASSWORD `
   --env OLLAMA_BASE_URL=http://host.docker.internal:11434 `
-  --env OLLAMA_CHAT_MODEL=llama3.2:1b `
+  --env OLLAMA_CHAT_MODEL=llama3.2 `
   --env OLLAMA_EMBEDDING_MODEL=nomic-embed-text `
   rag-evaluation-demo:latest
 ```
