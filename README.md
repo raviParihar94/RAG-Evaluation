@@ -358,6 +358,33 @@ Prometheus only shows alerts. To send them by email or Slack, add Alertmanager o
 
 For logs that a log collector can search, set `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`: every log line becomes one JSON object. The Kubernetes manifest sets it.
 
+## Security Checks
+
+The **Security** workflow runs on every pull request, on `main`, and every Monday, because new vulnerabilities are published for code that has not changed. Each job fails on a finding:
+
+| Job | Tool | Looks for |
+|---|---|---|
+| CodeQL code scan | GitHub CodeQL | Weaknesses in this code, such as SQL injection or unsafe data flow. Results appear under **Security → Code scanning**. |
+| Dependency vulnerability scan | Trivy | Known HIGH or CRITICAL vulnerabilities with a fix in the Maven libraries |
+| Secret scan | Gitleaks | Passwords, keys and tokens in any commit of the history |
+| Docker image scan | Trivy | Known HIGH or CRITICAL vulnerabilities with a fix in the image's system packages and programs |
+
+Dependabot (`.github/dependabot.yml`) opens pull requests for new library versions, Docker base images and CI actions. A security fix arrives as soon as it is published.
+
+The image installs the base image's security updates when it is built and runs as user `10001`, not root.
+
+To scan on your own computer:
+
+```powershell
+docker run --rm -v "${PWD}:/repo" -v "$HOME\.m2:/root/.m2:ro" -e TRIVY_OFFLINE_SCAN=true aquasec/trivy:0.77.0 fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed /repo
+```
+
+```powershell
+docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:v8.30.1 git /repo --redact
+```
+
+Run `mvn dependency:go-offline` once before the first scan, so that Trivy finds the libraries in the local Maven repository.
+
 ## Tests and Build
 
 Run the build without tests:

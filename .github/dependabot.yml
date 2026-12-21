@@ -1,0 +1,23 @@
+# Opens pull requests that update libraries, Docker base images and CI actions.
+# Security updates arrive as soon as a fix is published; other updates once a week.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request for all patch releases, so they can be tested together
+      patch-updates:
+        update-types: [patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
