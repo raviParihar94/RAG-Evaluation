@@ -65,6 +65,28 @@ class RetrievalAccessTests {
         assertEquals(7, retrieval.retrieve(KEYWORD, 20, 0.0, AccessScope.everything()).size());
     }
 
+    @Test
+    void hidesHeldChunksFromEveryoneUntilApproved() {
+        add("acme open salary", "{\"tenant\":\"acme\",\"permissions\":[]}");
+        add("acme held salary", "{\"tenant\":\"acme\",\"permissions\":[],\"quarantined\":true}");
+        add("acme approved salary", "{\"tenant\":\"acme\",\"permissions\":[],\"quarantined\":false}");
+        IngestionService ingestion = new IngestionService(jdbc, mock(org.springframework.ai.vectorstore.VectorStore.class),
+                new SemanticChunkerService(200));
+
+        for (AccessScope scope : List.of(AccessScope.everything(), AccessScope.of("acme", List.of()))) {
+            assertVisible(scope, "acme open salary", "acme approved salary");
+        }
+        var held = ingestion.quarantinedChunks();
+        assertEquals(List.of("acme held salary"), held.stream().map(chunk -> chunk.excerpt()).toList());
+
+        ingestion.approveChunk(held.get(0).chunkId(), "admin");
+
+        assertVisible(AccessScope.of("acme", List.of()), "acme open salary", "acme held salary", "acme approved salary");
+        assertEquals(List.of(), ingestion.quarantinedChunks());
+        org.junit.jupiter.api.Assertions.assertThrows(java.util.NoSuchElementException.class,
+                () -> ingestion.approveChunk(held.get(0).chunkId(), "admin"));
+    }
+
     /** The other tenant's chunks are all closer to the question than the user's only chunk. */
     @Test
     void findsChunksOfASmallTenantAmongManyOthers() {

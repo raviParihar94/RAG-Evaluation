@@ -58,7 +58,7 @@ class IngestionJobServiceTests {
         release.countDown();
 
         IngestionJob finished = waitFor(submitted.id());
-        assertEquals(new IngestionJob(submitted.id(), "guide", "SUCCEEDED", 3, true, null), finished);
+        assertEquals(new IngestionJob(submitted.id(), "guide", "SUCCEEDED", 3, true, 0, null), finished);
     }
 
     @Test

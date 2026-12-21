@@ -70,13 +70,14 @@ public class IngestionJobService {
 
     public IngestionJob find(UUID id) {
         List<IngestionJob> jobs = jdbcTemplate.query(
-                "SELECT id, document_id, status, chunk_count, reindexed, error FROM ingestion_jobs WHERE id = ?",
+                "SELECT id, document_id, status, chunk_count, reindexed, quarantined_chunks, error FROM ingestion_jobs WHERE id = ?",
                 (resultSet, rowNumber) -> new IngestionJob(
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("document_id"),
                         resultSet.getString("status"),
                         resultSet.getObject("chunk_count", Integer.class),
                         resultSet.getObject("reindexed", Boolean.class),
+                        resultSet.getObject("quarantined_chunks", Integer.class),
                         resultSet.getString("error")),
                 id);
         if (jobs.isEmpty()) {
@@ -91,8 +92,10 @@ public class IngestionJobService {
             IngestionResult result = ingestionService.ingest(
                     parserService.parse(content, filename, contentType), metadata);
             jdbcTemplate.update(
-                    "UPDATE ingestion_jobs SET status = 'SUCCEEDED', chunk_count = ?, reindexed = ? WHERE id = ?",
-                    result.chunkCount(), result.reindexed(), id);
+                    """
+                    UPDATE ingestion_jobs SET status = 'SUCCEEDED', chunk_count = ?, reindexed = ?, quarantined_chunks = ?
+                    WHERE id = ?
+                    """, result.chunkCount(), result.reindexed(), result.quarantinedChunks(), id);
         } catch (RuntimeException exception) {
             log.error("Ingestion job {} failed", id, exception);
             fail(id, "The document could not be indexed. Job: " + id);

@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import com.beelive.rag_eval.model.QuarantinedChunk;
 import com.beelive.rag_eval.model.IngestionMetadata;
 import com.beelive.rag_eval.model.IngestionResult;
 import org.springframework.ai.document.Document;
@@ -37,10 +38,15 @@ import java.util.stream.Collectors;
 @Service
 public class IngestionService {
 
+    /** Chunk metadata keys. Search skips chunks whose QUARANTINED value is true. */
+    public static final String QUARANTINED = "quarantined";
+    public static final String INJECTION_SUSPECTED = "injectionSuspected";
+
     private final JdbcTemplate jdbcTemplate;
     private final VectorStore vectorStore;
     private final SemanticChunkerService chunker;
     private TransactionOperations transactions = TransactionOperations.withoutTransaction();
+    private InjectionDetector injectionDetector;
 
     @Value("${rag.ingestion.database.query-timeout-seconds:30}")
     private int queryTimeoutSeconds = 30;
@@ -58,6 +64,11 @@ public class IngestionService {
         this.jdbcTemplate = jdbcTemplate;
         this.vectorStore = vectorStore;
         this.chunker = chunker;
+    }
+
+    @Autowired(required = false)
+    void setInjectionDetector(InjectionDetector injectionDetector) {
+        this.injectionDetector = injectionDetector;
     }
 
     @Autowired
@@ -80,7 +91,6 @@ public class IngestionService {
      * Ingests a PDF file Resource. Extracts raw text from PDF pages
      * and forwards it to the main ingestion pipeline.
      */
-    @Transactional
     public IngestionResult ingest(Resource resource, IngestionMetadata metadata) {
         PdfDocumentReaderConfig config = PdfDocumentReaderConfig.builder().build();
         PagePdfDocumentReader pdfReader = new PagePdfDocumentReader(resource, config);
@@ -94,7 +104,10 @@ public class IngestionService {
         return ingest(extractedText, metadata);
     }
 
-    @Transactional
+    /**
+     * Checks the chunks for injected instructions first, outside the transaction, because the check calls a model
+     * and can take minutes for a large document. The stored data then changes in one transaction.
+     */
     public IngestionResult ingest(String text, IngestionMetadata metadata) {
         String contentHash = sha256(text);
         ExistingDocument existing = findExisting(metadata.tenant(), metadata.documentId());
@@ -106,6 +119,19 @@ public class IngestionService {
         }
 
         List<String> chunks = chunker.chunk(text);
+        List<Boolean> suspicious = chunks.stream()
+                .map(chunk -> injectionDetector != null && injectionDetector.isSuspicious(chunk))
+                .toList();
+        boolean quarantine = injectionDetector != null && injectionDetector.mode() == InjectionDetector.Mode.QUARANTINE;
+        return transactions.execute(status -> store(metadata, contentHash, chunks, suspicious, quarantine));
+    }
+
+    private IngestionResult store(
+            IngestionMetadata metadata,
+            String contentHash,
+            List<String> chunks,
+            List<Boolean> suspicious,
+            boolean quarantine) {
 
 
         // Safely delete previous vector entries using valid UUID formats
@@ -145,6 +171,8 @@ public class IngestionService {
             documentMetadata.put("timestamp", metadata.timestamp().toString());
             documentMetadata.put("contentHash", contentHash);
             documentMetadata.put("chunkIndex", index);
+            documentMetadata.put(INJECTION_SUSPECTED, suspicious.get(index));
+            documentMetadata.put(QUARANTINED, quarantine && suspicious.get(index));
 
             documents.add(new Document(uuidChunkId, chunks.get(index), documentMetadata));
         }
@@ -170,7 +198,31 @@ public class IngestionService {
                 contentHash,
                 java.sql.Timestamp.from(metadata.timestamp())
         );
-        return new IngestionResult(metadata.tenant(), metadata.documentId(), metadata.version(), chunks.size(), true);
+        int quarantined = quarantine ? (int) suspicious.stream().filter(Boolean::booleanValue).count() : 0;
+        return new IngestionResult(
+                metadata.tenant(), metadata.documentId(), metadata.version(), chunks.size(), true, quarantined);
+    }
+
+    public List<QuarantinedChunk> quarantinedChunks() {
+        return jdbcTemplate.query("""
+                SELECT id::text, metadata::jsonb ->> 'tenant' AS tenant, metadata::jsonb ->> 'documentId' AS document_id,
+                    metadata::jsonb ->> 'version' AS version, left(content, 300) AS excerpt
+                FROM vector_store WHERE metadata::jsonb ->> 'quarantined' = 'true'
+                ORDER BY tenant, document_id, id
+                """, (resultSet, rowNumber) -> new QuarantinedChunk(resultSet.getString("id"), resultSet.getString("tenant"),
+                resultSet.getString("document_id"), resultSet.getString("version"), resultSet.getString("excerpt")));
+    }
+
+    /** Makes a held chunk searchable again. The administrator's name is kept with the chunk. */
+    public void approveChunk(String chunkId, String administrator) {
+        int updated = jdbcTemplate.update("""
+                UPDATE vector_store
+                SET metadata = (metadata::jsonb || jsonb_build_object('quarantined', false, 'approvedBy', ?::text))::json
+                WHERE id::text = ? AND metadata::jsonb ->> 'quarantined' = 'true'
+                """, administrator, chunkId);
+        if (updated == 0) {
+            throw new NoSuchElementException("No held chunk with this ID");
+        }
     }
 
 
@@ -188,8 +240,8 @@ public class IngestionService {
                 .filter(value -> value != null)
                 .map(Object::toString)
                 .collect(Collectors.joining("\n\n"));
-        // Calling ingest() on this object skips its @Transactional proxy, so open the transaction here.
-        return transactions.execute(status -> ingest(text, metadata));
+        // ingest() opens its own transaction after the injection check.
+        return ingest(text, metadata);
     }
 
     private List<Map<String, Object>> readRows(String query) {

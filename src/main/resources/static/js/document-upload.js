@@ -67,7 +67,8 @@ form.addEventListener('submit', async event => {
         if (!response.ok) throw new Error(payload.message || 'The document could not be indexed. Please try again.');
         payload = await waitForJob(payload, headers);
         const update = payload.reindexed ? `Indexed ${payload.chunkCount} searchable chunk${payload.chunkCount === 1 ? '' : 's'}.` : 'No changes detected; the current version is already indexed.';
-        result.textContent = `${payload.documentId} is ready. ${update}`;
+        const held = payload.quarantinedChunks ? ` ${payload.quarantinedChunks} part${payload.quarantinedChunks === 1 ? ' was' : 's were'} held for review because ${payload.quarantinedChunks === 1 ? 'it looks' : 'they look'} like instructions to an AI. An administrator must approve ${payload.quarantinedChunks === 1 ? 'it' : 'them'} before ${payload.quarantinedChunks === 1 ? 'it is' : 'they are'} used.` : '';
+        result.textContent = `${payload.documentId} is ready. ${update}${held}`;
         result.hidden = false;
     } catch (error) {
         errorMessage.textContent = error.message;
