@@ -1,0 +1,94 @@
+# Unit tests for the alert rules: promtool test rules monitoring/prometheus/alerts.test.yml
+rule_files:
+  - alerts.yml
+evaluation_interval: 15s
+
+tests:
+  - name: the app stops responding
+    interval: 15s
+    input_series:
+      - series: up{job="rag-evaluation"}
+        values: 1x4 0x8
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RagAppDown
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: RagAppDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: rag-evaluation }
+            exp_annotations: { summary: The application is not responding to Prometheus. }
+
+  - name: answers fail while the model is down
+    interval: 15s
+    input_series:
+      - series: rag_answer_seconds_count{job="rag-evaluation", outcome="error"}
+        values: 0x8 0+1x20
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: RagAnswersFailing
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: RagAnswersFailing
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: Answers are failing. The AI model or the database may be unreachable. }
+
+  - name: many refusals only alert with real traffic
+    interval: 1m
+    input_series:
+      # 10 answers a minute, 8 of them refusals
+      - series: rag_answer_seconds_count{job="rag-evaluation", outcome="refused"}
+        values: 0+8x40
+      - series: rag_answer_seconds_count{job="rag-evaluation", outcome="answered"}
+        values: 0+2x40
+      # Quiet service: 1 refusal per hour
+      - series: rag_answer_seconds_count{job="quiet", outcome="refused"}
+        values: 0+0x40
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: RagManyRefusals
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: More than half of the answers say there is not enough information. Search may be broken. }
+
+  - name: healthy traffic raises nothing
+    interval: 1m
+    input_series:
+      - series: up{job="rag-evaluation"}
+        values: 1x40
+      - series: rag_answer_seconds_count{job="rag-evaluation", outcome="answered"}
+        values: 0+10x40
+      - series: rag_answer_seconds_count{job="rag-evaluation", outcome="refused"}
+        values: 0+1x40
+      - series: http_server_requests_seconds_count{job="rag-evaluation", status="200", uri="/api/v1/chat"}
+        values: 0+11x40
+    alert_rule_test:
+      - { eval_time: 35m, alertname: RagAppDown, exp_alerts: [] }
+      - { eval_time: 35m, alertname: RagManyRefusals, exp_alerts: [] }
+      - { eval_time: 35m, alertname: RagHighErrorRate, exp_alerts: [] }
+      - { eval_time: 35m, alertname: RagAnswersFailing, exp_alerts: [] }
+
+  - name: slow answers alert, and fast failures do not hide them
+    interval: 1m
+    input_series:
+      # Every answer takes between 20 and 40 seconds
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="answered", le="20"}
+        values: 0x30
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="answered", le="40"}
+        values: 0+5x30
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="answered", le="+Inf"}
+        values: 0+5x30
+      # Many failures that end at once
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="error", le="20"}
+        values: 0+100x30
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="error", le="40"}
+        values: 0+100x30
+      - series: rag_answer_seconds_bucket{job="rag-evaluation", outcome="error", le="+Inf"}
+        values: 0+100x30
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: RagSlowAnswers
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "5% of answers take more than 20 seconds." }

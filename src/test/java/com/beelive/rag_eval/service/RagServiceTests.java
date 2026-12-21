@@ -188,4 +188,23 @@ class RagServiceTests {
         return new org.springframework.ai.chat.model.ChatResponse(List.of(
                 new org.springframework.ai.chat.model.Generation(new org.springframework.ai.chat.messages.AssistantMessage(text))));
     }
+
+    @Test
+    void recordsTheOutcomeAndTimeOfEachAnswerWithoutTheQuestion() {
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        io.micrometer.core.instrument.Metrics.addRegistry(registry);
+        try {
+            RagService service = new RagService(mock(ChatClient.Builder.class), mock(VectorStore.class),
+                    mock(HybridRetrievalService.class), mock(ModelRerankerService.class),
+                    mock(GroundednessVerifier.class), 8, 3, 0.0, false);
+
+            service.answer("my private salary question", null, TestScopes.ACME);
+
+            assertEquals(1, registry.get("rag.answer").tag("outcome", "refused").timer().count());
+            assertEquals(1, registry.get("rag.retrieval").timer().count());
+            org.junit.jupiter.api.Assertions.assertFalse(registry.getMetersAsString().contains("salary"));
+        } finally {
+            io.micrometer.core.instrument.Metrics.removeRegistry(registry);
+        }
+    }
 }

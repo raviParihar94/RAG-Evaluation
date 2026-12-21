@@ -59,3 +59,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build image
         run: docker build --tag rag-evaluation-demo:ci .
+
+  alert-rules:
+    name: Test alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run promtool
+        run: >
+          docker run --rm --entrypoint promtool
+          -v "$PWD/monitoring/prometheus:/rules:ro" -w /rules
+          prom/prometheus:v3.5.0 test rules alerts.test.yml

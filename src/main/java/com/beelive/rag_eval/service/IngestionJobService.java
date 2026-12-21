@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import io.micrometer.core.instrument.Metrics;
 import com.beelive.rag_eval.model.IngestionJob;
 import com.beelive.rag_eval.model.IngestionMetadata;
 import com.beelive.rag_eval.model.IngestionResult;
@@ -37,6 +38,12 @@ public class IngestionJobService {
     private final ExecutorService worker = new ThreadPoolExecutor(
             1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(MAX_WAITING));
 
+    static {
+        for (String status : List.of("succeeded", "failed", "rejected")) {
+            Metrics.counter("rag.ingestion.jobs", "status", status);
+        }
+    }
+
     public IngestionJobService(
             JdbcTemplate jdbcTemplate,
             DocumentParserService parserService,
@@ -62,6 +69,7 @@ public class IngestionJobService {
             worker.execute(() -> run(id, content, filename, contentType, metadata));
         } catch (RejectedExecutionException exception) {
             fail(id, "Too many uploads are waiting. Try again later.");
+            Metrics.counter("rag.ingestion.jobs", "status", "rejected").increment();
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Too many uploads are waiting. Try again later.", exception);
         }
@@ -96,8 +104,10 @@ public class IngestionJobService {
                     UPDATE ingestion_jobs SET status = 'SUCCEEDED', chunk_count = ?, reindexed = ?, quarantined_chunks = ?
                     WHERE id = ?
                     """, result.chunkCount(), result.reindexed(), result.quarantinedChunks(), id);
+            Metrics.counter("rag.ingestion.jobs", "status", "succeeded").increment();
         } catch (RuntimeException exception) {
             log.error("Ingestion job {} failed", id, exception);
+            Metrics.counter("rag.ingestion.jobs", "status", "failed").increment();
             fail(id, "The document could not be indexed. Job: " + id);
         }
     }

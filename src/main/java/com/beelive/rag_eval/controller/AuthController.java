@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.controller;
 
+import io.micrometer.core.instrument.Metrics;
 import com.beelive.rag_eval.model.LoginRequest;
 import com.beelive.rag_eval.model.LoginResponse;
 import com.beelive.rag_eval.service.LoginAttemptService;
@@ -54,13 +55,19 @@ public class AuthController {
         String address = http.getRemoteAddr();
         // Normalized first, so changing the case does not give extra attempts.
         String username = UserAccountService.normalize(request.username());
-        loginAttempts.requireAllowed(username, address);
+        try {
+            loginAttempts.requireAllowed(username, address);
+        } catch (RuntimeException blocked) {
+            Metrics.counter("rag.login.blocked").increment();
+            throw blocked;
+        }
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(username, request.password()));
         } catch (AuthenticationException exception) {
             loginAttempts.recordFailure(username, address);
+            Metrics.counter("rag.login.failures").increment();
             throw exception;
         }
         loginAttempts.recordSuccess(username, address);
