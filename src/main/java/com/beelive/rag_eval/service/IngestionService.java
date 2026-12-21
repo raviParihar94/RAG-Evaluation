@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.service;
 
+import io.micrometer.core.instrument.Metrics;
 import com.beelive.rag_eval.model.QuarantinedChunk;
 import com.beelive.rag_eval.model.IngestionMetadata;
 import com.beelive.rag_eval.model.IngestionResult;
@@ -120,7 +121,8 @@ public class IngestionService {
 
         List<String> chunks = chunker.chunk(text);
         List<Boolean> suspicious = chunks.stream()
-                .map(chunk -> injectionDetector != null && injectionDetector.isSuspicious(chunk))
+                .map(chunk -> injectionDetector != null
+                        && Metrics.timer("rag.injection.check").record(() -> injectionDetector.isSuspicious(chunk)))
                 .toList();
         boolean quarantine = injectionDetector != null && injectionDetector.mode() == InjectionDetector.Mode.QUARANTINE;
         return transactions.execute(status -> store(metadata, contentHash, chunks, suspicious, quarantine));
@@ -199,6 +201,8 @@ public class IngestionService {
                 java.sql.Timestamp.from(metadata.timestamp())
         );
         int quarantined = quarantine ? (int) suspicious.stream().filter(Boolean::booleanValue).count() : 0;
+        Metrics.counter("rag.ingestion.chunks", "result", "stored").increment(chunks.size() - quarantined);
+        Metrics.counter("rag.ingestion.chunks", "result", "quarantined").increment(quarantined);
         return new IngestionResult(
                 metadata.tenant(), metadata.documentId(), metadata.version(), chunks.size(), true, quarantined);
     }

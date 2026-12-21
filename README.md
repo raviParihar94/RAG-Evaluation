@@ -124,6 +124,7 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 
 - Public: web pages, static assets, health checks (`/actuator/health/readiness`, `/actuator/health/liveness`), and login
 - `ADMIN`: metrics (`/actuator/metrics`)
+- Prometheus: `/actuator/prometheus`, with HTTP Basic user `prometheus` and the password in `APP_METRICS_PASSWORD`. Without that variable the endpoint refuses every request. Login tokens do not open it.
 - `USER`, `EVALUATOR`, `ADMIN`: chat and chat session history
 - `EVALUATOR`, `ADMIN`: evaluation endpoints
 - `ADMIN`: document ingestion and user management
@@ -316,6 +317,47 @@ Scores of different models are not comparable, and questions in other languages 
 
 [Flyway](https://documentation.red-gate.com/flyway) creates and upgrades the application tables at startup. To change them, add a file such as `src/main/resources/db/migration/V2__add_column.sql`. Never edit or delete a migration that has already run, and do not drop these tables by hand, because Flyway does not create them again. Spring AI manages the `vector_store` table.
 
+## Monitoring
+
+The application counts its work, Prometheus stores the numbers every 15 seconds, and Grafana draws them.
+
+1. Start the application with a metrics password, for example `$env:APP_METRICS_PASSWORD = "choose-a-password"`.
+2. Start Prometheus and Grafana with the same password and a Grafana password of your own:
+
+```powershell
+$env:GRAFANA_ADMIN_PASSWORD = "choose-another-password"
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+3. Open Grafana at http://localhost:3000 (user `admin`). The **RAG Evaluation overview** dashboard opens first. Prometheus is at http://localhost:9090, and its **Alerts** page shows the alert rules.
+
+Prometheus expects the application on port 8081 of the host. Change `targets` in `monitoring/prometheus/prometheus.yml` when it runs elsewhere.
+
+What is measured, besides the standard JVM, HTTP and database-pool numbers:
+
+| Metric | Meaning |
+|---|---|
+| `rag_answer_seconds` | Time of each answer, by `outcome`: `answered`, `refused` (not enough information) or `error` |
+| `rag_retrieval_seconds` | Time spent searching the documents |
+| `rag_model_seconds` | Time the chat model takes, by `purpose`: `answer` or `retry` |
+| `rag_answer_retries_total` | Refusals asked again with only the best document, by `result` |
+| `rag_ingestion_jobs_total` | Upload jobs by `status`: `succeeded`, `failed` or `rejected` (queue full) |
+| `rag_ingestion_chunks_total` | Stored chunks by `result`: `stored` or `quarantined` |
+| `rag_injection_check_seconds` | Time of the injected-instruction check per chunk |
+| `rag_login_failures_total`, `rag_login_blocked_total` | Wrong passwords, and logins refused after too many of them |
+
+Metrics never contain questions, answers, user names or document text.
+
+Alert rules are in `monitoring/prometheus/alerts.yml`: the application is down, more than 5% server errors, answers failing, slow answers, more than half the answers refused, failed uploads, and no free database connection. Their tests run in CI and with:
+
+```powershell
+docker run --rm --entrypoint promtool -v "${PWD}/monitoring/prometheus:/rules:ro" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
+```
+
+Prometheus only shows alerts. To send them by email or Slack, add Alertmanager or a Grafana contact point.
+
+For logs that a log collector can search, set `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`: every log line becomes one JSON object. The Kubernetes manifest sets it.
+
 ## Tests and Build
 
 Run the build without tests:
@@ -330,7 +372,7 @@ Run the test suite:
 mvn test
 ```
 
-The application-context test requires a configured database. Unit and controller tests can run independently of live PostgreSQL and Ollama services.
+The database tests, including the application-context test, need `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. Unit and controller tests can run independently of live PostgreSQL and Ollama services.
 
 ## Troubleshooting
 

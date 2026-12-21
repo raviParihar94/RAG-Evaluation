@@ -1,6 +1,8 @@
 package com.beelive.rag_eval.service;
 
 
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.Metrics;
 import org.springframework.ai.chat.messages.Message;
 import java.util.Comparator;
 import java.util.ArrayList;
@@ -90,12 +92,12 @@ public class RagService {
         List<ChatMessageDto> turns = history == null ? List.of() : history.stream()
                 .filter(message -> message != null && message.text() != null && !message.text().isBlank())
                 .toList();
-        return generateAnswer(question, null, findCandidates(question, turns, scope), turns);
+        return timed(() -> generateAnswer(question, null, findCandidates(question, turns, scope), turns));
     }
 
     public LLMTestCase executePipeline(String question, String expectedOutput, AccessScope scope) {
         log.info("Executing RAG retrieval and response generation (question length: {})", question.length());
-        return generateAnswer(question, expectedOutput, findCandidates(question, List.of(), scope), List.of());
+        return timed(() -> generateAnswer(question, expectedOutput, findCandidates(question, List.of(), scope), List.of()));
     }
 
     /**
@@ -103,7 +105,34 @@ public class RagService {
      * topic. The previous question plus this one finds the topic of a follow-up such as "and for fathers?". The
      * last cited chunks keep the topic when several short follow-ups come in a row.
      */
+    /**
+     * Records the time of each answer and whether it answered, refused or failed. Questions are never recorded,
+     * because metrics are kept for a long time and seen by operators.
+     */
+    static {
+        // Created at zero, so that the first answer of each kind shows up as an increase
+        for (String outcome : List.of("answered", "refused", "error")) {
+            Metrics.timer("rag.answer", "outcome", outcome);
+        }
+    }
+
+    private static LLMTestCase timed(java.util.function.Supplier<LLMTestCase> answer) {
+        Timer.Sample sample = Timer.start(Metrics.globalRegistry);
+        String outcome = "error";
+        try {
+            LLMTestCase result = answer.get();
+            outcome = Refusals.isRefusal(result.actualOutput()) ? "refused" : "answered";
+            return result;
+        } finally {
+            sample.stop(Metrics.timer("rag.answer", "outcome", outcome));
+        }
+    }
+
     private List<Document> findCandidates(String question, List<ChatMessageDto> turns, AccessScope scope) {
+        return Metrics.timer("rag.retrieval").record(() -> searchCandidates(question, turns, scope));
+    }
+
+    private List<Document> searchCandidates(String question, List<ChatMessageDto> turns, AccessScope scope) {
         List<List<Document>> searches = new ArrayList<>();
         searches.add(hybridRetrievalService.retrieve(question, retrievalTopK, minSimilarity, scope));
         String previousQuestion = previousQuestion(turns);
@@ -184,10 +213,12 @@ public class RagService {
         }
 
 
-        String actualOutput = askModel(contexts, userQuery, turns);
+        String actualOutput = askModel(contexts, userQuery, turns, "answer");
         if (retryRefusals && contexts.size() > 1 && Refusals.isRefusal(actualOutput)) {
-            String focused = askModel(contexts.subList(0, 1), userQuery, turns);
-            if (!Refusals.isRefusal(focused)) {
+            String focused = askModel(contexts.subList(0, 1), userQuery, turns, "retry");
+            boolean recovered = !Refusals.isRefusal(focused);
+            Metrics.counter("rag.answer.retries", "result", recovered ? "answered" : "refused").increment();
+            if (recovered) {
                 actualOutput = focused;
             }
         }
@@ -226,7 +257,11 @@ public class RagService {
         return prompt.append("Question: ").append(userQuery).toString();
     }
 
-    private String askModel(List<String> contexts, String question, List<ChatMessageDto> turns) {
+    private String askModel(List<String> contexts, String question, List<ChatMessageDto> turns, String purpose) {
+        return Metrics.timer("rag.model", "purpose", purpose).record(() -> callModel(contexts, question, turns));
+    }
+
+    private String callModel(List<String> contexts, String question, List<ChatMessageDto> turns) {
         List<Message> messages = new ArrayList<>();
         String prompt = question;
         List<ChatMessageDto> recent = turns.subList(Math.max(0, turns.size() - MAX_REMEMBERED_MESSAGES), turns.size());

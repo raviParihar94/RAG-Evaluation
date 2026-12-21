@@ -184,6 +184,9 @@ spec:
             - name: http
               containerPort: 8081
           env:
+            # One JSON object per log line, so a log collector can search by field
+            - name: LOGGING_STRUCTURED_FORMAT_CONSOLE
+              value: ecs
             - name: DB_URL
               value: jdbc:postgresql://postgres:5432/rag_evaluation
             - name: DB_USERNAME

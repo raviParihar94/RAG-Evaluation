@@ -1,0 +1,67 @@
+# Alert rules. Prometheus shows them at http://localhost:9090/alerts. Sending them to email or Slack needs
+# Alertmanager or a Grafana contact point, which is not set up here.
+groups:
+  - name: rag-evaluation
+    rules:
+      - alert: RagAppDown
+        expr: up{job="rag-evaluation"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: The application is not responding to Prometheus.
+
+      - alert: RagHighErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="rag-evaluation", status=~"5..", uri!~"/actuator.*"}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="rag-evaluation", uri!~"/actuator.*"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 5% of requests fail with a server error.
+
+      - alert: RagAnswersFailing
+        expr: sum(rate(rag_answer_seconds_count{job="rag-evaluation", outcome="error"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Answers are failing. The AI model or the database may be unreachable.
+
+      # Failed answers end in milliseconds and are left out. On a CPU without a GPU, answers take about 10 seconds.
+      - alert: RagSlowAnswers
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(rag_answer_seconds_bucket{job="rag-evaluation", outcome!="error"}[10m]))) > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "5% of answers take more than 20 seconds."
+
+      - alert: RagManyRefusals
+        # Only with some traffic, so that two refusals in a quiet hour do not alert.
+        expr: |
+          sum(rate(rag_answer_seconds_count{job="rag-evaluation", outcome="refused"}[15m]))
+            / sum(rate(rag_answer_seconds_count{job="rag-evaluation"}[15m])) > 0.5
+          and sum(rate(rag_answer_seconds_count{job="rag-evaluation"}[15m])) > 0.02
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than half of the answers say there is not enough information. Search may be broken.
+
+      - alert: RagIngestionFailing
+        expr: increase(rag_ingestion_jobs_total{job="rag-evaluation", status="failed"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Document uploads failed in the last 15 minutes.
+
+      - alert: RagDatabaseConnectionsExhausted
+        expr: max(hikaricp_connections_pending{job="rag-evaluation"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Requests are waiting for a free database connection.
