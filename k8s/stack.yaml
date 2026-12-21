@@ -38,9 +38,21 @@ spec:
       labels:
         app: postgres
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: pgvector/pgvector:pg17
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 250m
@@ -53,9 +65,17 @@ spec:
           envFrom:
             - secretRef:
                 name: postgres-secret
+          env:
+            # A folder PostgreSQL creates itself: it refuses a data folder that another user owns
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
             - name: init
               mountPath: /docker-entrypoint-initdb.d/init.sql
               subPath: init.sql
@@ -72,6 +92,10 @@ spec:
         - name: init
           configMap:
             name: postgres-init
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -112,9 +136,24 @@ spec:
       labels:
         app: ollama
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ollama
           image: ollama/ollama:0.32.5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: HOME
+              value: /home/ollama
           resources:
             requests:
               cpu: "1"
@@ -129,7 +168,9 @@ spec:
               containerPort: 11434
           volumeMounts:
             - name: data
-              mountPath: /root/.ollama
+              mountPath: /home/ollama/.ollama
+            - name: tmp
+              mountPath: /tmp
           readinessProbe:
             httpGet:
               path: /
@@ -141,6 +182,8 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: ollama-data
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -170,9 +213,21 @@ spec:
       labels:
         app: rag-evaluation-app
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: app
           image: rag-evaluation-demo:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 250m
@@ -225,6 +280,10 @@ spec:
               value: llama3.2
             - name: OLLAMA_EMBEDDING_MODEL
               value: nomic-embed-text
+          volumeMounts:
+            # Uploaded files and Tomcat work files; the rest of the file system is read-only
+            - name: tmp
+              mountPath: /tmp
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -237,6 +296,9 @@ spec:
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

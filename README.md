@@ -385,6 +385,27 @@ docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:v8.30.1 git /repo --redac
 
 Run `mvn dependency:go-offline` once before the first scan, so that Trivy finds the libraries in the local Maven repository.
 
+## Config Checks
+
+The **Config checks** workflow checks the files that describe how the application runs:
+
+| Job | Tool | Looks for |
+|---|---|---|
+| Dockerfile lint | Hadolint | Mistakes and bad practices in the `Dockerfile` |
+| Kubernetes manifest check | kubeconform, Trivy | `k8s/stack.yaml` against the Kubernetes schemas, and unsafe settings such as a container running as root |
+| Workflow lint | actionlint | Mistakes in the GitHub Actions workflows |
+
+In Kubernetes every container runs as a user that is not root (PostgreSQL `999`, Ollama `1000`, the application `10001`), with a read-only file system, no Linux capabilities and no privilege escalation. Only the data volumes and `/tmp` can be written. PostgreSQL keeps its data in the `pgdata` folder of its volume, because it refuses a data folder that another user owns.
+
+## Quality Dashboard
+
+[SonarCloud](https://sonarcloud.io) keeps the history of bugs, code smells, security hotspots, duplicated code and coverage, and blocks a pull request that fails its quality gate. It is free for public repositories. The **SonarCloud** workflow skips the analysis until it is set up:
+
+1. Sign in at sonarcloud.io with GitHub and import this repository. Turn off **Automatic Analysis** in the project's **Administration → Analysis Method**, because the workflow sends the analysis.
+2. Create a token under **My Account → Security**.
+3. In GitHub, open **Settings → Secrets and variables → Actions** and add the secret `SONAR_TOKEN` with that token.
+4. If the SonarCloud organization or project key differ from the GitHub owner and `owner_repository`, add the variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` on the same page.
+
 ## Tests and Build
 
 Run the build without tests:

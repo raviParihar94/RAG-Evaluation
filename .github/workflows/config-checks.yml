@@ -1,0 +1,46 @@
+name: Config checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: config-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dockerfile:
+    name: Dockerfile lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hadolint
+        run: docker run --rm -i hadolint/hadolint:v2.17.0 < Dockerfile
+
+  kubernetes:
+    name: Kubernetes manifest check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate against the Kubernetes schemas
+        run: docker run --rm -v "$PWD/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary /k8s
+      # Unsafe settings such as containers running as root or with a writable file system
+      - name: Scan Kubernetes and Docker settings
+        run: >
+          docker run --rm -v "$PWD:/repo:ro"
+          aquasec/trivy:0.77.0 config --severity HIGH,CRITICAL --exit-code 1 /repo
+
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -no-color
