@@ -422,6 +422,18 @@ mvn test
 
 The database tests, including the application-context test, need `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. Unit and controller tests can run independently of live PostgreSQL and Ollama services.
 
+`mvn verify` also runs the code checks. Any finding fails the build:
+
+| Check | Tool | Settings | Fix |
+|---|---|---|---|
+| Formatting: unused imports, trailing spaces, final newline | Spotless | `pom.xml` | `mvn spotless:apply` |
+| Style rules that catch mistakes, such as `==` on strings or `System.out` | Checkstyle | `config/checkstyle.xml` | By hand |
+| Likely errors, bad practices, security, threads | PMD | `config/pmd.xml` | By hand |
+| Bug patterns in compiled code, such as null dereferences | SpotBugs | `config/spotbugs-exclude.xml` | By hand |
+| Share of lines the tests run, at least 80% | JaCoCo | `jacoco.line.minimum` in `pom.xml` | Add tests |
+
+The coverage report is in `target/site/jacoco/index.html`. Without a database the database tests are skipped and coverage falls below the minimum; add `-Djacoco.check.skip=true` for such a run. The configuration files say why each rule left out was left out. To accept a finding, add it there with the reason, never only to make the build pass.
+
 ## Troubleshooting
 
 ### Application will not start

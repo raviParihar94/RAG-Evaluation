@@ -1,5 +1,6 @@
 package com.beelive.rag_eval;
 
+import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -70,7 +71,7 @@ class UserManagementTests {
 
         assertEquals(401, send("GET", "/api/v1/chat/sessions", token, "").statusCode());
         assertEquals(401, attemptLogin(NAME, "first-long-password").statusCode());
-        assertTrue(login(NAME.toUpperCase(), "second-long-password").length() > 20);
+        assertTrue(login(NAME.toUpperCase(Locale.ROOT), "second-long-password").length() > 20);
     }
 
     @Test

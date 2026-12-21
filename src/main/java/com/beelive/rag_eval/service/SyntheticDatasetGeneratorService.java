@@ -39,6 +39,9 @@ public class SyntheticDatasetGeneratorService {
                     .user(rendered)
                     .call()
                     .entity(SyntheticQA.class);
+            if (generatedQa == null) {
+                throw new IllegalStateException("The model returned no question for a chunk");
+            }
 
             return new LLMTestCase(generatedQa.input(), "", generatedQa.expectedOutput(), List.of(context));
         }).toList();

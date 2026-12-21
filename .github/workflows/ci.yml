@@ -42,14 +42,32 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Run tests and package
+      # verify also runs Spotless, Checkstyle, PMD, SpotBugs and the JaCoCo coverage minimum
+      - name: Run tests, quality checks and package
         run: ./mvnw -B -ntp verify
+      - name: Show coverage
+        if: always()
+        run: |
+          if [ -f target/site/jacoco/jacoco.csv ]; then
+            awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", 100*covered/(missed+covered)}' target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: ignore
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: target/surefire-reports/
+          path: |
+            target/surefire-reports/
+            target/checkstyle-result.xml
+            target/pmd.xml
+            target/spotbugsXml.xml
 
   docker:
     name: Build Docker image

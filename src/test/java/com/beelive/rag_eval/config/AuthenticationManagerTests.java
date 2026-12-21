@@ -1,5 +1,6 @@
 package com.beelive.rag_eval.config;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.beelive.rag_eval.controller.AuthController;
 import com.beelive.rag_eval.model.LoginRequest;
 import com.beelive.rag_eval.service.UserAccountService;
@@ -81,7 +82,7 @@ class AuthenticationManagerTests {
         byte[] second = configuration.jwtSecret("").getEncoded();
 
         assertEquals(32, first.length);
-        assertTrue(!java.util.Arrays.equals(first, second));
+        assertFalse(java.util.Arrays.equals(first, second));
         assertThrows(IllegalArgumentException.class, () -> configuration.jwtSecret("too-short"));
     }
 }

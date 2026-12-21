@@ -16,11 +16,11 @@ import java.util.Map;
 
 /**
  * Context Relevance Evaluator - Part of RAG Triad
- * 
+ *
  * Evaluates whether the retrieved context documents are actually relevant to
  * answering the user's query. This is crucial because even if the LLM
  * produces a good answer from bad context, the retrieval stage has failed.
- * 
+ *
  * RAG Triad Components:
  * 1. ContextRelevance (this) - Is retrieved context relevant to query?
  * 2. Faithfulness/Groundedness - Is answer faithful to context?
@@ -55,11 +55,14 @@ public class ContextRelevanceEvaluator implements Evaluator {
                 .user(renderedPrompt)
                 .call()
                 .entity(EvaluationResponse.class);
+        if (response == null) {
+            return new MetricResult(METRIC_NAME, 0.0, "The judge model returned no usable result", false);
+        }
 
         double score = Math.max(0.0, Math.min(1.0, response.score()));
-        
+
         String reasoning = String.format("Context Relevance: %.2f. %s", score, response.reason());
-        
+
         return new MetricResult(METRIC_NAME, score, reasoning, score >= threshold);
     }
 

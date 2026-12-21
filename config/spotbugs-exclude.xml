@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Findings accepted on purpose. Each entry says why. -->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+
+    <!--
+      "May expose internal representation": reported for every Spring bean passed to a constructor and
+      every record that holds a list. Beans are meant to be shared, and the records are request and
+      response bodies that no code changes after they are built.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!--
+      "\n in a format string": the strings are SQL and model prompts, where a newline must be \n on
+      every operating system, not the platform's line separator that %n gives.
+    -->
+    <Match>
+        <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    </Match>
+
+    <!--
+      "Constructor throws": the attack this guards against needs a subclass with a finalizer. These
+      are Spring beans that check their settings at startup; failing there is the intent.
+    -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+</FindBugsFilter>
