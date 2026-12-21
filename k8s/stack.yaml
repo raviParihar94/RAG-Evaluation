@@ -123,7 +123,7 @@ spec:
               memory: 6Gi
           command: ["/bin/sh", "-c"]
           args:
-            - ollama serve & server_pid=$!; until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull llama3.2:1b; ollama pull nomic-embed-text; wait $server_pid
+            - ollama serve & server_pid=$!; until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull llama3.2; ollama pull nomic-embed-text; wait $server_pid
           ports:
             - name: ollama
               containerPort: 11434
@@ -219,7 +219,7 @@ spec:
                   name: app-auth-secret
                   key: USER_PASSWORD
             - name: OLLAMA_CHAT_MODEL
-              value: llama3.2:1b
+              value: llama3.2
             - name: OLLAMA_EMBEDDING_MODEL
               value: nomic-embed-text
           readinessProbe:

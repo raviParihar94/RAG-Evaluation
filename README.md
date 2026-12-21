@@ -48,14 +48,14 @@ Spring Boot controllers
 
 The default local models are:
 
-- Chat: `llama3.2:1b`
+- Chat: `llama3.2` (about 2 GB). On a machine with little memory, set `OLLAMA_CHAT_MODEL` to `llama3.2:1b`: it is smaller and faster but answered fewer follow-up questions correctly in our tests.
 - Embeddings: `nomic-embed-text`
 
 Install them on a host Ollama instance with:
 
 ```powershell
 ollama serve
-ollama pull llama3.2:1b
+ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
 
