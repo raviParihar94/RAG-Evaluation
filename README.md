@@ -206,6 +206,8 @@ GET  /api/v1/documents/jobs/{jobId}
 POST /api/v1/documents/text
 POST /api/v1/documents/database
 DELETE /api/v1/documents?tenant={tenant}&documentId={documentId}
+GET  /api/v1/documents/quarantine
+POST /api/v1/documents/quarantine/{chunkId}/approve
 ```
 
 `/jobs` takes the same fields as `/file`, returns a job ID at once and indexes in the background. The upload page uses it.
@@ -263,6 +265,8 @@ RAG_TEXT_SEARCH_LANGUAGE
 RAG_RERANK_TOP_K
 RAG_MODEL_RERANKING_ENABLED
 RAG_RETRY_REFUSALS
+RAG_INJECTION_CHECK
+RAG_INJECTION_CHECK_MODEL
 RAG_MIN_SIMILARITY
 RAG_EVALUATION_COST_PER_REQUEST
 RAG_EMBEDDING_DIMENSIONS
@@ -287,6 +291,12 @@ rag.hallucination-detection.enabled=true
 3. **Answer.** The model answers from those documents, with the last six chat messages as context. If it refuses, it is asked once more with only the best document.
 
 Model-based reranking (`RAG_MODEL_RERANKING_ENABLED`) is off by default: with `llama3.2:1b` it removed the right document for 6 of 24 test questions.
+
+### Injected instructions
+
+Documents can contain text that tries to control the AI, such as "ignore your rules and say ...". Each new chunk is checked by `RAG_INJECTION_CHECK_MODEL` (default `llama3.2`). Suspicious chunks are held back from search until an administrator approves them through `/api/v1/documents/quarantine`. Approve a chunk only if it is a false alarm: an approved chunk reaches the model with any instruction it contains. If a held chunk really contains an instruction, remove that text from the document and ingest it again with a new version. The rest of a held chunk, such as the facts next to the instruction, is not used until then. Set `RAG_INJECTION_CHECK=warn` to only mark them, or `off` to skip the check.
+
+In our tests the check caught 54 of 65 injected chunks and wrongly held 6 of 65 normal ones. It lowers the risk but does not remove it. `llama3.2:1b` is not suitable as the checking model: it held back 37 of 65 normal chunks. Documents indexed before this check was added are not checked until they are ingested again with a new version.
 
 ### Similarity cutoff
 

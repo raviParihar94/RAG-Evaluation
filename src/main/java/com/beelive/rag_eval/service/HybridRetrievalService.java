@@ -126,13 +126,16 @@ public class HybridRetrievalService {
     /** Chunks without a tenant or a list of permissions match no restricted scope, so incomplete data stays hidden. */
     private record ScopeFilter(String sql, List<Object> parameters) {
 
+        /** Held chunks are hidden from everyone, administrators included, because the risk is the model reading them. */
+        private static final String NOT_QUARANTINED = "(metadata::jsonb ->> 'quarantined') IS DISTINCT FROM 'true'";
+
         static ScopeFilter of(AccessScope scope) {
             if (scope.unrestricted()) {
-                return new ScopeFilter("TRUE", List.of());
+                return new ScopeFilter(NOT_QUARANTINED, List.of());
             }
             // "??|" is the JDBC spelling of the PostgreSQL operator "?|": does any of these strings exist?
-            return new ScopeFilter("""
-                    (metadata::jsonb ->> 'tenant' = ? AND (metadata::jsonb -> 'permissions' = '[]'::jsonb
+            return new ScopeFilter(NOT_QUARANTINED + """
+                     AND (metadata::jsonb ->> 'tenant' = ? AND (metadata::jsonb -> 'permissions' = '[]'::jsonb
                         OR metadata::jsonb -> 'permissions' ??| ?::text[]))""",
                     List.of(scope.tenant(), scope.groups().toArray(String[]::new)));
         }

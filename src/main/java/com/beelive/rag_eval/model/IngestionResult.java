@@ -5,6 +5,11 @@ public record IngestionResult(
         String documentId,
         String version,
         int chunkCount,
-        boolean reindexed
+        boolean reindexed,
+        int quarantinedChunks
 ) {
+
+    public IngestionResult(String tenant, String documentId, String version, int chunkCount, boolean reindexed) {
+        this(tenant, documentId, version, chunkCount, reindexed, 0);
+    }
 }

@@ -9,6 +9,7 @@ public record IngestionJob(
         String status,
         Integer chunkCount,
         Boolean reindexed,
+        Integer quarantinedChunks,
         String error
 ) {
 }
