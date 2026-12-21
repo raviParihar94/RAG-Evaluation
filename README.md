@@ -261,6 +261,8 @@ RAG_OVERLAP_CHARACTERS
 RAG_RETRIEVAL_TOP_K
 RAG_TEXT_SEARCH_LANGUAGE
 RAG_RERANK_TOP_K
+RAG_MODEL_RERANKING_ENABLED
+RAG_RETRY_REFUSALS
 RAG_MIN_SIMILARITY
 RAG_EVALUATION_COST_PER_REQUEST
 RAG_EMBEDDING_DIMENSIONS
@@ -277,6 +279,14 @@ Hallucination rejection can be enabled with:
 ```properties
 rag.hallucination-detection.enabled=true
 ```
+
+### How answers are found
+
+1. **Search.** Hybrid search runs for the question. In a chat it also runs for the previous question plus this one, and the sources of the last answer are added. This lets short follow-ups such as "and for fathers?" find their topic.
+2. **Order.** The results of the searches are taken in turn, starting with the search that found the closest match. The best three go to the model.
+3. **Answer.** The model answers from those documents, with the last six chat messages as context. If it refuses, it is asked once more with only the best document.
+
+Model-based reranking (`RAG_MODEL_RERANKING_ENABLED`) is off by default: with `llama3.2:1b` it removed the right document for 6 of 24 test questions.
 
 ### Similarity cutoff
 
