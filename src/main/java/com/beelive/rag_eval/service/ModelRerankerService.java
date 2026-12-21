@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,10 @@ public class ModelRerankerService {
     private static final Logger log = LoggerFactory.getLogger(ModelRerankerService.class);
     private final ChatClient chatClient;
 
+    /** Off by default. llama3.2:1b dropped the right chunk for 6 of 24 test questions; retrieval order kept them all. */
+    @Value("${rag.retrieval.model-reranking-enabled:false}")
+    private boolean enabled = false;
+
     public ModelRerankerService(ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
     }
@@ -24,6 +29,9 @@ public class ModelRerankerService {
     public List<Document> rerank(String query, List<Document> candidates, int topK) {
         if (candidates.isEmpty()) {
             return List.of();
+        }
+        if (!enabled) {
+            return candidates.stream().limit(topK).toList();
         }
         try {
             String prompt = buildPrompt(query, candidates);

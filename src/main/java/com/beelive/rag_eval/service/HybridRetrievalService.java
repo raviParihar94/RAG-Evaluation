@@ -19,6 +19,8 @@ import java.util.*;
 @Service
 public class HybridRetrievalService {
 
+    /** Metadata key for the cosine similarity of a vector search result. Keyword-only results have none. */
+    static final String SIMILARITY = "similarity";
     private static final int RRF_K = 60;
 
     private final EmbeddingModel embeddingModel;
@@ -58,7 +60,7 @@ public class HybridRetrievalService {
         // Process Keyword Ranks
         for (int rank = 0; rank < keywordDocuments.size(); rank++) {
             Document doc = keywordDocuments.get(rank);
-            documentMap.put(doc.getId(), doc);
+            documentMap.putIfAbsent(doc.getId(), doc);
             rrfScores.put(doc.getId(), rrfScores.getOrDefault(doc.getId(), 0.0) + (1.0 / (RRF_K + rank + 1)));
         }
 
@@ -98,13 +100,14 @@ public class HybridRetrievalService {
         return transactions.execute(status -> {
             jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = strict_order");
             return jdbcTemplate.query("""
-                    SELECT id, content, metadata FROM vector_store
+                    SELECT id, content, metadata, 1 - (embedding <=> ?::vector) AS similarity FROM vector_store
                     WHERE (embedding <=> ?::vector) < ? AND %s
                     ORDER BY embedding <=> ?::vector
                     LIMIT ?
                     """.formatted(filter.sql()),
-                    this::toDocument,
-                    parameters(List.of(vector, 1.0 - minSimilarity), filter.parameters(), List.of(vector, topK)));
+                    (resultSet, rowNumber) -> toDocument(resultSet, rowNumber).mutate()
+                            .metadata(SIMILARITY, resultSet.getDouble("similarity")).build(),
+                    parameters(List.of(vector, vector, 1.0 - minSimilarity), filter.parameters(), List.of(vector, topK)));
         });
     }
 

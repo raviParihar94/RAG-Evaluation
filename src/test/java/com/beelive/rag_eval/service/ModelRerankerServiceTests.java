@@ -22,6 +22,19 @@ class ModelRerankerServiceTests {
     }
 
     @Test
+    void keepsRetrievalOrderWithoutCallingTheModelByDefault() {
+        ChatClient.Builder chatClientBuilder = mock(ChatClient.Builder.class);
+        ChatClient chatClient = mock(ChatClient.class);
+        when(chatClientBuilder.build()).thenReturn(chatClient);
+        List<Document> candidates = List.of(new Document("first"), new Document("second"), new Document("third"));
+
+        List<Document> result = new ModelRerankerService(chatClientBuilder).rerank("query", candidates, 2);
+
+        assertEquals(candidates.subList(0, 2), result);
+        org.mockito.Mockito.verifyNoInteractions(chatClient);
+    }
+
+    @Test
     void usesScoresOnlyToOrderPassages() {
         List<Document> candidates = List.of(new Document("office"), new Document("leave"), new Document("food"));
 
@@ -41,7 +54,10 @@ class ModelRerankerServiceTests {
                 .thenReturn(new org.springframework.ai.chat.model.ChatResponse(List.of(
                         new org.springframework.ai.chat.model.Generation(
                                 new org.springframework.ai.chat.messages.AssistantMessage(modelResponse)))));
-        return new ModelRerankerService(org.springframework.ai.chat.client.ChatClient.builder(model))
+        ModelRerankerService reranker = new ModelRerankerService(org.springframework.ai.chat.client.ChatClient.builder(model));
+        // Model reranking is off by default.
+        org.springframework.test.util.ReflectionTestUtils.setField(reranker, "enabled", true);
+        return reranker
                 .rerank("question", candidates, 3).stream().map(Document::getText).toList();
     }
 }
